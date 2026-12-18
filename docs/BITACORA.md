@@ -371,3 +371,20 @@ comida, la sesión de gym cuenta en Hoy y en Progreso, sin errores.
 - Cambio: `completarBiblioteca()` en `js/estado.js`, llamada al abrir la app (`js/app.js`):
   si la biblioteca está vacía, la arma con todos los registros anteriores.
 - `sw.js` → `byte-v6`. Publicar con `git push`.
+
+### Arreglo · La app instalada en el celular no se actualizaba (18 dic 2026)
+- **Síntoma:** en el navegador (GitHub Pages) se veían los cambios, pero la app instalada en
+  el celular seguía igual aunque se cerrara y abriera.
+- **Causa:** el service worker mostraba primero lo guardado y actualizaba por detrás; además,
+  al instalar una versión nueva podía guardar copias viejas que el navegador tenía en caché
+  (GitHub Pages las deja ~10 minutos).
+- **Cambios:**
+  - `sw.js`: ahora pide primero a internet (`cache: "no-cache"`) y usa lo guardado solo sin
+    conexión. Al instalar, descarga con `cache: "reload"`. `VERSION` → `byte-v7`.
+  - `js/app.js`: registra el service worker con `updateViaCache: "none"` y recarga sola una
+    vez cuando se activa una versión nueva (`controllerchange`).
+  - `js/pantallas/ajustes.js`: botón **"Buscar actualización de la app"**.
+- **Verificado:** con internet carga lo último; sin internet abre igual desde lo guardado.
+- **Para que el celular pase a esta versión** (la última vez con el sistema antiguo): abrir
+  la app con internet, esperar, cerrarla del todo y abrirla; repetir si hace falta. Desde
+  esta versión, cada cambio publicado se ve al abrir la app.

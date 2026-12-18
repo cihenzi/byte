@@ -11,7 +11,7 @@
    archivos nuevos y los descarga.
    ========================================================= */
 
-const VERSION = "byte-v6";
+const VERSION = "byte-v7";
 
 // Archivos que forman la app
 const ARCHIVOS = [
@@ -43,9 +43,10 @@ const ARCHIVOS = [
   "./assets/icons/icon-512.png",
 ];
 
-// 1) Instalación: descarga y guarda todos los archivos
+// 1) Instalación: descarga y guarda todos los archivos.
+//    cache: "reload" obliga a pedirlos de nuevo a internet (no a una copia vieja).
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS)));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: "reload" })))));
   self.skipWaiting();
 });
 
@@ -57,20 +58,21 @@ self.addEventListener("activate", (e) => {
   self.clients.claim();
 });
 
-// 3) Cada vez que la app pide un archivo:
-//    - Lo que es de la propia app: primero lo guardado (rápido, sin internet),
-//      y en segundo plano se actualiza.
-//    - Lo de otros sitios (Byte, fuentes, Open Food Facts): se pide a internet.
+// 3) Cada vez que la app pide un archivo propio:
+//    primero internet (así siempre ves la última versión) y, si no hay conexión,
+//    lo guardado. Lo de otros sitios (Byte, fuentes, Open Food Facts) no pasa por aquí.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(
-    caches.match(e.request).then((guardado) => {
-      const deRed = fetch(e.request).then((resp) => {
-        if (resp.ok) caches.open(VERSION).then((c) => c.put(e.request, resp.clone()));
+    fetch(e.request, { cache: "no-cache" })
+      .then((resp) => {
+        if (resp.ok) {
+          const copia = resp.clone();
+          caches.open(VERSION).then((c) => c.put(e.request, copia));
+        }
         return resp;
-      }).catch(() => guardado);
-      return guardado || deRed;
-    })
+      })
+      .catch(() => caches.match(e.request).then((g) => g || caches.match("./index.html")))
   );
 });

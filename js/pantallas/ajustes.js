@@ -89,6 +89,8 @@ export function render(app, refrescar) {
     <label class="btn btn-link">IMPORTAR RESPALDO O PAUTA (JSON)<input id="importar" type="file" accept="application/json,.json" hidden></label>
   </section>
 
+  <button class="btn" id="actualizar">BUSCAR ACTUALIZACIÓN DE LA APP</button>
+
   <a class="btn btn-link" href="#hoy" style="margin-bottom: 8px">&lt; VOLVER A HOY</a>
   `;
 
@@ -144,6 +146,14 @@ export function render(app, refrescar) {
     guardar(); refrescar();
   }));
 
+  app.querySelector("#actualizar").addEventListener("click", async () => {
+    avisar("Buscando versión nueva…");
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      await reg?.update();
+    } catch { /* sin service worker: basta con recargar */ }
+    setTimeout(() => location.reload(), 1200);
+  });
   app.querySelector("#exportar").addEventListener("click", () => descargar(`byte-respaldo-${hoyISO()}.json`, exportarTodo()));
   app.querySelector("#csv").addEventListener("click", () => descargar(`byte-comidas-${hoyISO()}.csv`, csvComidas(), "text/csv"));
   app.querySelector("#importar").addEventListener("change", async (e) => {

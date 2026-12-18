@@ -55,5 +55,14 @@ mostrar();
    Guarda la app en el teléfono para que abra sin internet.
    Solo funciona en https o en localhost (no con doble clic). */
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
-  navigator.serviceWorker.register("sw.js").catch((e) => console.warn("Service worker no registrado", e));
+  // updateViaCache: "none" → el navegador revisa sw.js en internet cada vez
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((e) => console.warn("Service worker no registrado", e));
+
+  // Cuando se activa una versión nueva, recarga una vez para mostrarla
+  let recargando = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (recargando) return;
+    recargando = true;
+    location.reload();
+  });
 }
