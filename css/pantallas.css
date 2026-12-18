@@ -1,0 +1,210 @@
+/* =========================================================
+   pantallas.css — Piezas de Registrar, Progreso, Calendario,
+   Recetas, Chat y Ajustes, más utilidades generales.
+   ========================================================= */
+
+/* ---------- Utilidades ---------- */
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lista-limpia { list-style: none; margin: 0; padding: 0; }
+.pila { display: flex; flex-direction: column; gap: 10px; }
+.pila-apretada { display: flex; flex-direction: column; gap: 3px; }
+.fila-acciones { display: flex; gap: 8px; align-items: center; }
+.fila-byte { display: flex; gap: 12px; align-items: center; }
+.fuerte { font-weight: 600; font-size: 15px; }
+.nota { font-size: 12px; color: var(--text-faint); line-height: 1.4; }
+.etiqueta { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+.grande { font-size: 22px; display: block; }
+.grilla-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.grilla-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.grilla-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.grilla-5 { display: grid; grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr)); gap: 4px; }
+.caja-punteada { border: 1px dashed var(--pink-soft); border-radius: 6px; padding: 12px 14px; background: rgba(255, 63, 164, 0.06); }
+
+/* ---------- Campos de texto ---------- */
+.campo, textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text);
+  font-family: var(--font-texto);
+  font-size: 15px;
+}
+textarea { resize: vertical; line-height: 1.4; }
+.campo:focus, textarea:focus { outline: 2px solid var(--pink); outline-offset: 1px; }
+.campo--plano { border: 0; background: transparent; }
+input[type="date"] { color-scheme: dark; }
+
+/* ---------- Botones chicos ---------- */
+.mini {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--pink-pale);
+  font-family: var(--font-sistema);
+  font-size: 16px;
+  cursor: pointer;
+}
+.mini-botones { display: flex; gap: 6px; }
+.mini-botones .mini:last-child { flex: 1; }
+.mini-input { min-height: 34px; padding: 4px 8px; font-size: 14px; border: 1px solid var(--border-faint); border-radius: var(--radius-control); background: var(--bg-input); color: var(--text); width: 100%; }
+
+.cuadro-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 126, 196, 0.45);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--holo-rosa);
+  font-family: var(--font-sistema);
+  font-size: 22px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cuadro-btn--chico { width: 36px; height: 36px; }
+.cuadro-btn--plano { border: 0; }
+.cuadro-btn--solido { border: 0; background: var(--pink); color: var(--bg-window); }
+.icono-plano { width: 36px; height: 36px; border: 0; background: transparent; color: var(--pink-soft); font-size: 18px; cursor: pointer; }
+.link-sys { align-self: flex-start; padding: 8px 0; border: 0; background: none; color: var(--pink-soft); font-family: var(--font-sistema); font-size: 17px; cursor: pointer; text-decoration: none; }
+.cerrar-ventana { width: 20px; height: 20px; padding: 0; border: 1px solid currentColor; background: none; color: inherit; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+/* ---------- Chips (filtros y tiempos de comida) ---------- */
+.chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
+.chips--envolver { display: flex; flex-wrap: wrap; }
+.chip {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 126, 196, 0.3);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--font-sistema);
+  font-size: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip--activo { border-color: var(--pink); background: rgba(255, 63, 164, 0.22); color: var(--pink-pale); }
+.chip--redondo { border-radius: 18px; color: var(--pink-pale); border-color: rgba(255, 126, 196, 0.45); }
+
+/* ---------- Comidas en Hoy (ahora son links) ---------- */
+.comida { padding: 0; }
+.comida__link { display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: inherit; text-decoration: none; width: 100%; }
+
+/* ---------- Registrar ---------- */
+.fila-porcion { display: flex; align-items: center; gap: 10px; }
+.fila-porcion__nombre { width: 96px; font-size: 13px; color: var(--text-muted); }
+.cuadros { flex: 1; display: flex; gap: 4px; flex-wrap: wrap; }
+.cuadro { width: 16px; height: 16px; border: 1px solid; }
+.fila-foto { display: flex; align-items: center; gap: 10px; }
+.fila-foto img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border-soft); }
+.fila-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-faint); }
+.fila-item--edit { flex-direction: column; align-items: stretch; }
+.fila-item--edit .campo { min-height: 36px; padding: 6px 8px; font-size: 13px; }
+.nota-byte { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px dashed var(--pink-soft); border-radius: var(--radius-control); background: rgba(255, 63, 164, 0.08); font-size: 13px; line-height: 1.4; }
+.fila-receta { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.carga { height: 6px; border: 1px solid var(--holo-cian); overflow: hidden; margin-top: 6px; }
+.carga__barra { width: 40%; height: 100%; background: var(--holo-cian); }
+
+/* ---------- Progreso ---------- */
+.bloques { display: flex; gap: 3px; }
+.bloques span { flex: 1; height: 18px; border: 1px solid var(--pink); }
+.bloques span.lleno { background: var(--pink); }
+.grafico { width: 100%; height: auto; }
+.dibujar { stroke-dasharray: 600; animation: dibujar 2.4s ease-out 1; }
+@keyframes dibujar { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
+.fila-meta { display: flex; align-items: center; gap: 10px; }
+.fila-meta__nombre { width: 112px; font-size: 13px; color: var(--text-muted); }
+.celdas { flex: 1; display: flex; gap: 3px; }
+.celdas span { flex: 1; height: 12px; border: 1px solid; }
+.fila-meta .sys { width: 56px; text-align: right; }
+.texto-byte { font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+.detalles summary { list-style: none; }
+.detalles summary::-webkit-details-marker { display: none; }
+
+/* ---------- Calendario ---------- */
+.semana-letras, .mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; color: var(--text-faint); }
+.dia {
+  position: relative;
+  height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid var(--border-faint);
+  border-radius: var(--radius-control);
+  background: rgba(16, 6, 14, 0.6);
+  color: var(--text);
+  cursor: pointer;
+}
+.dia .sys { font-size: 18px; line-height: 1; }
+.dia--futuro { color: #7a6274; }
+.dia--elegido { border-color: var(--holo-cian); background: rgba(127, 216, 255, 0.12); }
+.dia--hoy { border: 2px solid var(--pink); background: rgba(255, 63, 164, 0.18); }
+.dia__marca { position: absolute; top: 1px; right: 4px; font-size: 12px; }
+.dia__punto { width: 7px; height: 7px; border-radius: 50%; }
+.dia__punto--vacio { border: 1px solid var(--text-faint); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--text-muted); }
+.leyenda span { display: flex; align-items: center; gap: 5px; }
+.leyenda i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.leyenda i.vacio { border: 1px solid var(--text-faint); }
+.fila-evento { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border-faint); font-size: 14px; }
+.fila-evento .sys { width: 96px; flex-shrink: 0; }
+
+/* ---------- Chat ---------- */
+.conversacion { display: flex; flex-direction: column; gap: 12px; min-height: 30vh; }
+.burbuja { max-width: 80%; padding: 10px 12px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.burbuja--yo { align-self: flex-end; border-radius: 14px 14px 2px 14px; background: rgba(255, 63, 164, 0.2); border: 1px solid var(--pink); }
+.burbuja--byte { border-radius: 14px 14px 14px 2px; }
+.fila-mensaje { display: flex; gap: 8px; align-items: flex-end; }
+.caja-mensaje { display: flex; gap: 6px; align-items: center; padding: 6px; border-radius: 10px; }
+
+/* ---------- Ajustes ---------- */
+.selector { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); border: 1px solid var(--pink); border-radius: var(--radius-control); overflow: hidden; }
+.selector button { min-height: 44px; border: 0; background: transparent; color: var(--text-faint); font-family: var(--font-sistema); font-size: 17px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.selector button small { font-size: 13px; opacity: 0.8; }
+.selector button.activo { background: var(--pink); color: var(--bg-window); }
+.fila-interruptor { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-faint); }
+.interruptor { width: 52px; height: 30px; flex-shrink: 0; padding: 3px; border: 1px solid var(--pink); border-radius: var(--radius-control); background: transparent; display: flex; justify-content: flex-start; cursor: pointer; }
+.interruptor span { width: 22px; height: 22px; background: var(--text-faint); }
+.interruptor[aria-checked="true"] { background: var(--pink); justify-content: flex-end; }
+.interruptor[aria-checked="true"] span { background: var(--bg-window); }
+.barra-gasto { height: 8px; border: 1px solid var(--pink); }
+.barra-gasto div { height: 100%; background: var(--pink); }
+
+/* ---------- Aviso breve ---------- */
+.toast {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  max-width: min(380px, calc(100% - 32px));
+  padding: 10px 14px;
+  border: 1px solid var(--pink);
+  border-radius: var(--radius-control);
+  background: var(--bg-window);
+  color: var(--pink-pale);
+  font-family: var(--font-sistema);
+  font-size: 18px;
+  text-align: center;
+}
+
+/* ---------- Animación de carga ---------- */
+@keyframes cargar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.load { animation: cargar 1.6s linear infinite; }
+@keyframes pulsar { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+.pulse { animation: pulsar 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .load, .pulse, .dibujar { animation: none; }
+}

@@ -1,0 +1,161 @@
+{
+  "id": "pauta-ejemplo",
+  "nombre": "Pauta de ejemplo",
+  "tipo": "normo",
+  "inicio": "2026-12-01",
+  "semanas": 8,
+  "controles": [
+    "2026-12-29",
+    "2027-01-26"
+  ],
+  "metas": {
+    "kcal": 1800,
+    "pro_g": 120,
+    "cho_g": 180,
+    "gra_g": 65
+  },
+  "comidas": {
+    "desayuno": {
+      "almidones": 2,
+      "proteinas_media_grasa": 3,
+      "grasa_t1": 1
+    },
+    "merienda": {
+      "lacteos": 1,
+      "frutas": 1,
+      "almidones": 1,
+      "grasa_t1": 3
+    },
+    "almuerzo": {
+      "vegetales": 3,
+      "almidones": 2,
+      "proteinas_baja_grasa": 4
+    },
+    "cena": {
+      "frutas": 2,
+      "almidones": 1,
+      "proteinas_baja_grasa": 4,
+      "grasa_t2": 1
+    }
+  },
+  "menus_ejemplo": [
+    {
+      "id": "ej-sandwich-huevo",
+      "nombre": "Sándwich de huevo",
+      "comida_sugerida": "desayuno",
+      "ingredientes": [
+        "2 rebanadas de pan integral",
+        "2 huevos",
+        "1 cdta de aceite"
+      ],
+      "porciones": {
+        "almidones": 2,
+        "proteinas": 3,
+        "grasa_t1": 1
+      }
+    },
+    {
+      "id": "ej-yogur-fruta",
+      "nombre": "Yogur con fruta y avena",
+      "comida_sugerida": "merienda",
+      "ingredientes": [
+        "1 yogur natural",
+        "1 taza de frutillas",
+        "2 cdas de avena",
+        "10 almendras"
+      ],
+      "porciones": {
+        "lacteos": 1,
+        "frutas": 1,
+        "almidones": 1,
+        "grasa_t1": 3
+      }
+    }
+  ],
+  "equivalencias": [
+    {
+      "alimento": "Yogur natural 0%",
+      "cantidad": "120 g",
+      "porciones": {
+        "proteinas": 1
+      }
+    }
+  ],
+  "metas_habitos": [
+    {
+      "nombre": "Agua",
+      "etiqueta": "agua",
+      "meta": 2.5,
+      "unidad": "L",
+      "frecuencia": "diaria"
+    },
+    {
+      "nombre": "Pasos",
+      "etiqueta": "pasos",
+      "meta": 6500,
+      "unidad": "pasos",
+      "frecuencia": "diaria"
+    },
+    {
+      "nombre": "Pescado o mariscos",
+      "etiqueta": "pescado",
+      "meta": 3,
+      "frecuencia": "semanal",
+      "tipo": "min",
+      "cuenta": "veces"
+    },
+    {
+      "nombre": "Huevos enteros",
+      "etiqueta": "huevo_entero",
+      "meta": 5,
+      "frecuencia": "semanal",
+      "tipo": "max",
+      "cuenta": "unidades"
+    },
+    {
+      "nombre": "Días con fruta",
+      "etiqueta": "fruta",
+      "meta": 4,
+      "frecuencia": "semanal",
+      "tipo": "min",
+      "cuenta": "dias"
+    },
+    {
+      "nombre": "Frutos secos",
+      "etiqueta": "frutos_secos",
+      "meta": 4,
+      "frecuencia": "semanal",
+      "tipo": "min",
+      "cuenta": "veces"
+    },
+    {
+      "nombre": "Bebidas o jugos",
+      "etiqueta": "bebida",
+      "meta": 3,
+      "frecuencia": "semanal",
+      "tipo": "max",
+      "cuenta": "veces"
+    },
+    {
+      "nombre": "Alcohol",
+      "etiqueta": "alcohol",
+      "meta": 2,
+      "frecuencia": "semanal",
+      "tipo": "max",
+      "cuenta": "veces"
+    },
+    {
+      "nombre": "Ultraprocesados",
+      "etiqueta": "ultraprocesado",
+      "meta": 2,
+      "frecuencia": "semanal",
+      "tipo": "max",
+      "cuenta": "veces"
+    }
+  ],
+  "recomendaciones": [
+    "Preferir carnes y lácteos bajos en grasa",
+    "Pescado 3 veces por semana"
+  ],
+  "pendientes": []
+}

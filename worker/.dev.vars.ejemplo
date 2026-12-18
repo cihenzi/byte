@@ -1,0 +1,4 @@
+# Copia este archivo como ".dev.vars" para probar el worker en tu computador
+# (npm run dev). ".dev.vars" está en .gitignore: nunca se sube.
+ANTHROPIC_API_KEY=sk-ant-...
+APP_TOKEN=inventa-una-clave-larga-aqui

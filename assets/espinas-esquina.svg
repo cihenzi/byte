@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="270 0 124 142" width="124" height="142">
+  <!-- Espinas cromadas para la esquina superior derecha -->
+  <defs>
+    <linearGradient id="cromo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.4" stop-color="#F4C6E4"/><stop offset="0.6" stop-color="#8E6A86"/><stop offset="1" stop-color="#FF9AE0"/></linearGradient>
+    <filter id="brillo"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <g fill="url(#cromo)" filter="url(#brillo)" opacity="0.85">
+    <path d="M392 34 C350 40 326 14 298 30 C282 40 290 60 272 76 C286 58 276 44 296 36 C324 24 350 46 392 44 Z"/>
+    <path d="M392 72 C362 78 344 100 314 96 C296 94 292 74 278 80 C294 70 300 88 316 90 C342 92 360 72 392 66 Z"/>
+    <path d="M330 28 C332 14 344 6 360 0 C348 10 340 18 336 30 Z"/>
+    <path d="M308 34 C302 22 304 12 300 2 C308 12 312 22 312 34 Z"/>
+    <path d="M314 92 C308 108 314 124 300 140 C306 124 302 108 308 92 Z"/>
+    <path d="M352 60 C360 48 374 44 384 32 C376 46 364 54 356 64 Z"/>
+  </g>
+</svg>

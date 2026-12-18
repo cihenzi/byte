@@ -1,0 +1,17 @@
+# Nunca subir claves ni secretos (ver docs/DECISIONES.md, D4)
+.env
+*.key
+secrets/
+worker/.dev.vars
+
+# Tus datos reales (pauta, medidas): no se publican (D13)
+privado/
+
+# Dependencias del worker
+node_modules/
+worker/node_modules/
+worker/.wrangler/
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db

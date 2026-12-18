@@ -1,0 +1,175 @@
+# Bitácora
+
+Registro de todo lo que vamos haciendo, en orden. Cada entrada dice qué se hizo,
+por qué, qué archivos cambiaron y cómo probarlo.
+
+---
+
+## Paso 0 · Diseño (16 dic 2026)
+
+**Qué se hizo:** se definió la app completa y se diseñaron las 7 pantallas en un
+canvas de Claude Design: https://claude.ai/artifact/5YtM94XX9MEZgBeUJy96yp
+
+**Cómo se llegó ahí:**
+1. Idea inicial: subir la pauta de la nutricionista, chequear hábitos, recordatorios,
+   estadísticas, registro de comidas, recetas, calendario.
+2. Se eligió hacer una PWA (ver DECISIONES D1).
+3. Estética: se partió con un "retrofuturismo 2000" plateado y acuático; con las
+   referencias de Pinterest se fue a Y2K oscuro + cybersigilismo (D8).
+4. Primer mockup de "Hoy" → más humo, espinas y corazón/anillo central → movimiento
+   → cybersigilismo más puro → tipografías nuevas (D9).
+5. Se agregaron "Registrar comida" y "Progreso".
+6. Registrar se rediseñó: describir o foto en vez de formulario (D6).
+7. Se agregaron Calendario, Recetas, Chat y Ajustes; Byte pasó de gato pixel a
+   burbuja cromada (D10).
+8. Se decidió usar la API de Claude con tope de 5 USD/mes (D2, D3).
+
+**Pantallas diseñadas:** Hoy, Registrar comida, Progreso, Calendario, Recetas,
+Chat con Byte, Ajustes.
+
+---
+
+## Paso 1 · Estructura y estilos base (16 dic 2026)
+
+**Objetivo:** tener la carpeta ordenada y ver en el navegador la paleta, las fuentes
+y a Byte, antes de armar pantallas.
+
+**Archivos creados:**
+- `index.html`: página de prueba de estilos
+- `css/tokens.css`: todas las variables de diseño
+- `css/base.css`: estilos generales y clases reutilizables
+- `js/app.js`: escribe la fecha de hoy
+- `.gitignore`: protege claves
+- `README.md` y todo `docs/`
+- Carpetas vacías `data/` y `assets/icons/` para los pasos 3 y 4
+
+Detalle de cada archivo en `docs/ESTRUCTURA.md`.
+
+**Cómo probarlo:**
+1. Doble clic en `index.html`.
+2. Revisa que se vea:
+   - Arriba, la fecha de hoy en letras tipo terminal con un cursor que parpadea
+     (si dice "CARGANDO", el JavaScript no cargó).
+   - "Hoy" en letra gótica cromada.
+   - Cuatro cuadros de color y una barra holográfica.
+   - Dos líneas de texto con fuentes distintas.
+   - Una ventana rosa "NEW MESSAGE" con Byte flotando.
+3. Achica la ventana del navegador o abre las herramientas de desarrollo (F12) y
+   activa la vista de celular: la columna debe ocupar todo el ancho.
+
+**Si algo falla:**
+- Fuentes "normales": no hay internet o Google Fonts está bloqueado; la app usa
+  fuentes de reemplazo.
+- Todo sin estilo: revisa que `css/` esté al lado de `index.html` y que los nombres
+  no hayan cambiado.
+
+**Siguiente:** paso 2, maqueta estática de la pantalla Hoy.
+
+---
+
+## Paso 2a · Pantalla "Hoy" estática (16 dic 2026)
+
+**Objetivo:** pasar el diseño de "Hoy" a HTML y CSS reales, con datos de ejemplo
+escritos a mano. Todavía no hay lógica: eso es el paso 3.
+
+**Archivos nuevos:**
+- `css/components.css`: las piezas de la pantalla (fondo, cabecera, anillo, macros,
+  hábitos, barras pixeladas, comidas, aviso de Byte, navegación)
+- `assets/byte.svg`: Byte como archivo aparte, para usarlo en cualquier pantalla con
+  `<img src="assets/byte.svg">` sin repetir su código
+- `assets/espinas-esquina.svg`: las espinas cromadas de la esquina
+- `assets/humo-marco.svg`: el borde de humo
+- `pruebas/paso1-estilos.html`: la página de prueba del paso 1, guardada aparte
+
+**Archivos modificados:**
+- `index.html`: ahora es la pantalla Hoy completa
+- `README.md`, `docs/HOJA-DE-RUTA.md`, `docs/ESTRUCTURA.md`
+
+**Detalles que vale la pena entender:**
+- **El fondo es una capa fija** (`.fondo`, `position: fixed`) detrás de todo. Tiene
+  `pointer-events: none` para que no bloquee los toques. El humo es un SVG que se
+  estira a toda la pantalla; como es ruido, deformarlo no se nota.
+- **El anillo de calorías** es un círculo con borde grueso. El truco:
+  `stroke-dasharray` es el largo total del círculo (2 × π × 70 ≈ 440) y
+  `stroke-dashoffset` es cuánto falta. Con 1.240 de 1.613 kcal falta el 23%, o sea
+  440 × 0,23 ≈ 102. En el paso 3 JavaScript calculará ese número.
+- **Las alas**: se dibujó solo el ala derecha (`<g id="ala">`) y la izquierda es la
+  misma reflejada con `<use href="#ala" transform="... scale(-1 1)">`.
+- **Las barras pixeladas** usan una variable CSS local: `style="--color: ..."` en el
+  contenedor, y los bloques `.lleno` toman ese color. Así la misma clase sirve para
+  agua (cian) y pasos (rosa).
+- **La navegación** usa `position: sticky; bottom: 12px`: queda pegada abajo mientras
+  bajas por la pantalla.
+- Los links (`#registrar`, `#calendario`…) todavía no llevan a ningún lado; se
+  conectan cuando existan esas pantallas.
+
+**Cómo probarlo:**
+1. Doble clic en `index.html`.
+2. Mira que aparezcan: fecha, "Hoy" cromado, engranaje y la insignia "DÉFICIT −18%",
+   el anillo con alas que respiran y dos puntos girando, la fila de macros, las cuatro
+   tarjetas de hábitos, las cuatro comidas, el botón, el aviso de Byte flotando y la
+   barra de navegación abajo.
+3. F12 → ícono de celular (o Ctrl+Shift+M) → elige un teléfono. Así se ve como en el
+   celular.
+
+**Nota:** si no hay internet, las fuentes no cargan y se ven otras más anchas; algunos
+textos pueden ocupar dos líneas. Con internet se ve como en el diseño.
+
+**Siguiente:** paso 2b, pantalla Registrar comida.
+
+---
+
+## Pasos 2b a 5 · App completa y lista para publicar (16 dic 2026)
+
+**Qué se hizo:** se construyeron las 7 pantallas con funcionalidad real, la app quedó
+instalable y se escribió el intermediario de Byte. Falta solo publicarla (lo haces tú
+siguiendo `docs/DESPLIEGUE.md`).
+
+### Cambio de arquitectura
+`index.html` dejó de tener la pantalla escrita a mano. Ahora es un cascarón y JavaScript
+dibuja cada pantalla con tus datos (ver DECISIONES D14). La versión estática del paso 2a
+sirvió de molde: las clases CSS son las mismas.
+
+### Archivos nuevos
+- `js/util.js`, `js/estado.js`, `js/calculos.js`, `js/api.js`, `js/ui.js`
+- `js/pantallas/` con `hoy.js`, `registrar.js`, `progreso.js`, `calendario.js`,
+  `recetas.js`, `chat.js`, `ajustes.js`
+- `css/pantallas.css`
+- `manifest.json`, `sw.js`, `.nojekyll`, `assets/icons/` (4 íconos de Byte)
+- `data/pauta-ejemplo.json` (pública) y `privado/mis-datos.json` (tu pauta normo y
+  déficit, con equivalencias, menús, metas personales y 6 controles de medidas)
+- `worker/` completo
+- `docs/DESPLIEGUE.md`
+
+### Qué hace cada pantalla
+- **Hoy:** anillo con tus kcal reales, macros, agua (+250 ml), pasos, bebidas de la
+  semana, pesaje (anotas el peso el viernes), comidas según la pauta (tocarlas abre
+  Registrar en esa comida) y un aviso de Byte que cambia según cómo va el día.
+- **Registrar:** eliges la comida, ves en cuadritos lo que te queda, describes o sacas
+  foto → Byte separa alimentos con kcal, macros y porciones → corriges con el lápiz →
+  guardas. También: voz, código de barras, anotar a mano, recetas con un toque.
+- **Progreso:** semanas del plan, curva de % grasa (calculada con tus controles), agregar
+  controles, último peso, adherencia de 7 días, metas semanales y resumen escrito por Byte.
+- **Calendario:** un punto por día (cian dentro, rosa te pasaste, lila muy bajo), pesajes,
+  controles, detalle del día y "lo que viene".
+- **Recetas:** buscar, filtrar, favoritas, borrar; las de la pauta vienen precargadas y
+  Byte les calcula los macros la primera vez que las usas.
+- **Chat:** conversación con Byte, que conoce tu pauta y tu día, busca en la web y puede
+  proponerte guardar recetas.
+- **Ajustes:** cambiar pauta activa, subir pauta nueva (PDF o foto), conectar a Byte,
+  gasto estimado, recordatorios, respaldos JSON, exportar CSV e importar.
+
+### Cómo se verificó
+En un entorno de prueba (no en tu computador): se revisó la sintaxis de todos los archivos,
+se abrieron las 7 pantallas en un navegador de tamaño celular sin errores en consola, y se
+probaron los flujos "calcular comida → guardar" y "chat → guardar receta" contra un
+intermediario simulado (sin llamar a Claude de verdad).
+
+### Lo que pruebas tú
+1. `python -m http.server 8000` en la carpeta → http://localhost:8000
+2. Importa `privado/mis-datos.json` en Ajustes.
+3. Recorre las pantallas; anota agua, pasos y una comida "a mano".
+4. Sigue `docs/DESPLIEGUE.md` para GitHub Pages y Cloudflare.
+5. Con Byte conectado: prueba describir una comida, una foto y subir el PDF de la pauta.
+
+**Siguiente:** paso 6, notificaciones push de los recordatorios.

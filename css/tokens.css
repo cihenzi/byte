@@ -1,0 +1,65 @@
+/* =========================================================
+   tokens.css — Paleta, tipografías y medidas de la app
+   ---------------------------------------------------------
+   Un "token" es un valor de diseño con nombre (un color, una
+   fuente, un radio). Todo el resto del CSS usa estas variables,
+   así que si mañana quieres otro rosa, lo cambias SOLO aquí.
+   Referencias: Frutiger Aero oscuro + cybersigilismo (cromo,
+   burbujas, rosa neón, ventanas tipo Windows 2000).
+   ========================================================= */
+
+:root {
+  /* ---------- Fondos ---------- */
+  --bg: #050307;                         /* negro casi puro, levemente violeta */
+  --bg-panel: rgba(16, 6, 14, 0.78);     /* tarjetas de "vidrio" */
+  --bg-input: #0C040A;                   /* cajas de texto */
+  --bg-window: #14070F;                  /* ventanas tipo "NEW MESSAGE" */
+
+  /* ---------- Bordes ---------- */
+  --border-soft: rgba(255, 126, 196, 0.35);
+  --border-faint: rgba(255, 126, 196, 0.18);
+
+  /* ---------- Cromo (títulos y espinas) ---------- */
+  --chrome-white: #FFFFFF;
+  --chrome-pink: #F4C6E4;
+  --chrome-shadow: #7A5C72;
+  --chrome-light: #EDEFF5;
+  --chrome-gradient: linear-gradient(180deg,
+      var(--chrome-white) 0%,
+      var(--chrome-pink) 40%,
+      var(--chrome-shadow) 52%,
+      var(--chrome-light) 100%);
+
+  /* ---------- Holográfico (anillo, burbuja de Byte) ---------- */
+  --holo-lila: #B8A9FF;
+  --holo-cian: #7FD8FF;
+  --holo-rosa: #FF9AE0;
+  --holo-gradient: linear-gradient(120deg, var(--holo-lila), var(--holo-cian), var(--holo-rosa));
+
+  /* ---------- Acento ---------- */
+  --pink: #FF3FA4;        /* botones principales, bordes activos */
+  --pink-soft: #FF7EC4;   /* links, íconos activos */
+  --pink-pale: #FFD1EA;   /* texto sobre fondos rosados */
+
+  /* ---------- Texto ---------- */
+  --text: #EDEFF5;          /* texto principal */
+  --text-muted: #E3C9D9;    /* texto secundario */
+  --text-faint: #C9A8BE;    /* etiquetas y notas */
+
+  /* ---------- Colores de macros (siempre los mismos) ---------- */
+  --macro-proteina: var(--holo-rosa);
+  --macro-carbos: var(--holo-cian);
+  --macro-grasas: var(--holo-lila);
+
+  /* ---------- Tipografías (Google Fonts, gratis) ---------- */
+  --font-titulo: "Pirata One", serif;          /* gótica: títulos cromados */
+  --font-sistema: "VT323", monospace;          /* textos tipo terminal */
+  --font-texto: "Chakra Petch", sans-serif;    /* lectura cómoda */
+
+  /* ---------- Medidas ---------- */
+  --radius-card: 14px;
+  --radius-control: 4px;      /* botones "cuadrados" estilo Y2K */
+  --touch: 44px;              /* tamaño mínimo para tocar con el dedo */
+  --pad: 16px;
+  --gap: 16px;
+}

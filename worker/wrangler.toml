@@ -1,0 +1,19 @@
+# Configuración del intermediario (Cloudflare Worker)
+# Ver worker/README.md para desplegarlo paso a paso.
+
+name = "byte"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Dirección desde donde se abre tu app (GitHub Pages). Sin "/" al final.
+# Ejemplo: https://tu-usuario.github.io
+ORIGEN_PERMITIDO = "https://cihenzi.github.io"
+
+# Modelos de Claude que usa Byte (ver docs/DECISIONES.md, D3)
+MODELO_RAPIDO = "claude-haiku-5-5"
+MODELO_PRECISO = "claude-sonnet-5-5"
+
+# Los secretos NO van aquí. Se cargan con:
+#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put APP_TOKEN

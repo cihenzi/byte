@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" preserveAspectRatio="none">
+  <!-- Marco de humo: un borde grueso deformado con ruido (feTurbulence)
+       y desenfocado. Se estira para cubrir toda la pantalla. -->
+  <defs>
+    <filter id="humo" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="4" seed="7"/>
+      <feDisplacementMap in="SourceGraphic" scale="46"/>
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <rect x="0" y="0" width="400" height="800" fill="none" stroke="#4A2A40" stroke-width="30" filter="url(#humo)" opacity="0.6"/>
+  <rect x="6" y="6" width="388" height="788" fill="none" stroke="#FF3FA4" stroke-width="8" filter="url(#humo)" opacity="0.22"/>
+</svg>
