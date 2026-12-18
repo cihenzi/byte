@@ -7,7 +7,7 @@
    que corresponde dentro de <main id="app">.
    ========================================================= */
 
-import { prepararPrimeraVez } from "./estado.js";
+import { prepararPrimeraVez, completarBiblioteca } from "./estado.js";
 import * as hoy from "./pantallas/hoy.js";
 import * as registrar from "./pantallas/registrar.js";
 import * as progreso from "./pantallas/progreso.js";
@@ -48,6 +48,7 @@ window.addEventListener("hashchange", () => { mostrar(); window.scrollTo(0, 0); 
 
 /* ---------- Arranque ---------- */
 await prepararPrimeraVez();
+completarBiblioteca(); // arma "Tus alimentos" con registros antiguos
 mostrar();
 
 /* ---------- Service worker (paso 4) ----------

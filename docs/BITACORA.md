@@ -360,3 +360,14 @@ aparece con 3 desayunos iguales y se repite con un toque, los alimentos se suman
 comida, la sesión de gym cuenta en Hoy y en Progreso, sin errores.
 
 **Publicar:** `npx wrangler deploy` en `worker/` y `git push` (app).
+
+### Ajuste · "No veo los cambios" y biblioteca desde registros antiguos (18 dic 2026)
+- GitHub Pages ya tenía `byte-v5`: el celular seguía mostrando la versión guardada. Para
+  forzar: abrir la app, esperar ~10 s, cerrarla del todo (apps recientes → deslizar) y
+  abrirla otra vez. Señal de que actualizó: aparece la tarjeta GYM.EXE en Hoy.
+  **Nunca** usar "Borrar datos del sitio" en Chrome: borra los registros.
+- Varias secciones nuevas aparecen solo con datos ("Ya anotaste…", "Lo de siempre",
+  "Tus alimentos").
+- Cambio: `completarBiblioteca()` en `js/estado.js`, llamada al abrir la app (`js/app.js`):
+  si la biblioteca está vacía, la arma con todos los registros anteriores.
+- `sw.js` → `byte-v6`. Publicar con `git push`.

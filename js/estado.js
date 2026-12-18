@@ -203,3 +203,11 @@ export function borrarRegistro(fecha, id) {
   if (!estado.registros[fecha].length) delete estado.registros[fecha];
   guardar();
 }
+
+/** Si la biblioteca está vacía pero hay registros antiguos, la arma con ellos (una vez). */
+export function completarBiblioteca() {
+  if (estado.alimentos.length) return;
+  const fechas = Object.keys(estado.registros).sort();
+  for (const f of fechas) for (const r of estado.registros[f]) aprenderAlimentos(r.items || []);
+  if (estado.alimentos.length) guardar();
+}
