@@ -247,3 +247,39 @@ intentara buscar en la web los valores de alimentos comunes y la búsqueda queda
 - `sw.js`: `VERSION` pasa a `byte-v2` para que el teléfono descargue los archivos nuevos.
 
 **Publicar:** `npx wrangler deploy` en `worker/` (intermediario) y `git push` (app).
+
+### Tropiezo · "Updates were rejected" y el archivo CNAME (18 dic 2026)
+- `git push` fue rechazado porque GitHub tenía un cambio que el computador no:
+  **"Create CNAME"**.
+- Causa: en Settings → Pages → *Custom domain* se escribió la dirección del intermediario
+  (`byte.cihenzi.workers.dev`). Esa dirección va **solo** en la app (Ajustes → Cerebro de
+  Byte), nunca en GitHub Pages. Con eso GitHub intentaba mover la app a esa dirección.
+- Solución: borrar el *Custom domain* en Settings → Pages (GitHub elimina el CNAME solo),
+  luego `git pull --rebase origin main` y `git push`.
+- Para ver qué cambios tiene GitHub que tú no: `git fetch` y
+  `git log --oneline main..origin/main`.
+
+### Arreglo · Aparecía la pauta de ejemplo (1.800 kcal) en vez del déficit (18 dic 2026)
+- **Síntoma:** en un dispositivo la app mostraba "Normocalórica · 1.800" (la pauta de
+  ejemplo) en vez del déficit de 1.613.
+- **Causa:** ese dispositivo nunca recibió `mis-datos.json`, o recibió un respaldo
+  descargado desde una app que todavía tenía la pauta de ejemplo. Además, al importar un
+  respaldo que traía la de ejemplo junto a las reales, la de ejemplo volvía a aparecer.
+- **Cambio en `js/estado.js`:** si el archivo trae pautas reales, la de ejemplo y sus
+  recetas (`ej-...`) se descartan siempre. Si la pauta activa del archivo era la de ejemplo,
+  queda activa la pauta real más reciente por fecha de inicio.
+- `sw.js` → `byte-v3`.
+- **Solución inmediata:** Ajustes → Pauta activa → tocar "DÉFICIT · 1.613", o importar
+  `privado/mis-datos.json`.
+
+### Arreglo · "Archivo demasiado grande" al subir la pauta PDF (18 dic 2026)
+- **Síntoma:** al subir el PDF de la nutricionista, el intermediario respondía "Archivo
+  demasiado grande (máx. 10 MB)".
+- **Causa:** el PDF (hecho en Canva, con imágenes) pesa ~8 MB; al mandarlo como texto
+  base64 crece ~33% → ~10,8 MB, apenas sobre el límite de 10 MB del worker.
+- **Cambios:**
+  - `worker/src/index.js`: límite subido a 30 MB (Claude acepta pedidos de hasta 32 MB).
+  - `js/pantallas/ajustes.js`: si el PDF pesa más de 20 MB, la app avisa antes de mandarlo
+    y sugiere subir fotos de las páginas.
+  - `sw.js` → `byte-v4`.
+- **Publicar:** `npx wrangler deploy` (worker) y `git push` (app).

@@ -102,14 +102,19 @@ export function importarDatos(datos) {
     quitarEjemplo();
     agregarPauta(datos);
   } else {
-    if (datos.pautas?.length) quitarEjemplo();
-    for (const p of datos.pautas || []) agregarPauta(p);
-    if (datos.pautaActiva) estado.pautaActiva = datos.pautaActiva;
+    // Si el archivo trae pautas reales, la de ejemplo se descarta (aunque venga en el archivo)
+    const reales = (datos.pautas || []).filter((p) => p.id !== "pauta-ejemplo");
+    if (reales.length) quitarEjemplo();
+    for (const p of reales.length ? reales : datos.pautas || []) agregarPauta(p);
+    // Pauta activa: la que diga el archivo; si no sirve, la más reciente por fecha de inicio
+    if (datos.pautaActiva && estado.pautas.some((p) => p.id === datos.pautaActiva)) estado.pautaActiva = datos.pautaActiva;
+    else if (reales.length) estado.pautaActiva = [...reales].sort((a, b) => (b.inicio || "").localeCompare(a.inicio || ""))[0].id;
     for (const m of datos.medidas || []) {
       if (!estado.medidas.some((x) => x.fecha === m.fecha)) estado.medidas.push(m);
     }
     estado.medidas.sort((a, b) => a.fecha.localeCompare(b.fecha));
     for (const r of datos.recetas || []) {
+      if (reales.length && String(r.id).startsWith("ej-")) continue;
       if (!estado.recetas.some((x) => x.id === r.id)) estado.recetas.push(r);
     }
     if (datos.registros) Object.assign(estado.registros, datos.registros);

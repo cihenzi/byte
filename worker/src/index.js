@@ -32,7 +32,9 @@ export default {
       if (request.method !== "POST") return json({ error: "Método no permitido" }, 405, cors);
 
       const largo = Number(request.headers.get("Content-Length") || 0);
-      if (largo > 10_000_000) return json({ error: "Archivo demasiado grande (máx. 10 MB)" }, 413, cors);
+      // 30 MB: un PDF de ~20 MB crece a ~27 MB al mandarlo como texto (base64).
+      // Claude acepta pedidos de hasta 32 MB.
+      if (largo > 30_000_000) return json({ error: "Archivo demasiado grande (máx. ~20 MB de PDF)" }, 413, cors);
       const cuerpo = await request.json();
 
       if (ruta === "/comida") return json(await analizarComida(cuerpo, env), 200, cors);

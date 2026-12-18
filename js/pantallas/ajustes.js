@@ -88,6 +88,7 @@ export function render(app, refrescar) {
     const archivo = e.target.files[0];
     if (!archivo) return;
     if (!byteConectado()) return avisar("Primero conecta a Byte (más abajo).");
+    if (archivo.size > 20_000_000) return avisar("El PDF pesa más de 20 MB. Sácale fotos a las páginas de la pauta y sube esas.");
     leyendo = true; refrescar();
     try {
       const esPdf = archivo.type === "application/pdf";
