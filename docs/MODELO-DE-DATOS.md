@@ -14,11 +14,13 @@ Claude para calcular.
   "registros": { "2026-12-16": [ ... ] },   // ver 2
   "habitos": { "2026-12-16": { ... } },     // ver 4
   "recetas": [ ... ],           // ver 3
+  "alimentos": [ { "clave": "huevo | 2 u", "nombre": "Huevo", "cantidad": "2 u",
+                   "kcal": 143, "pro": 12.6, "cho": 0.8, "gra": 9.5, "usos": 4, "ultimo": "2026-12-18" } ],
   "medidas": [ ... ],           // ver 5
   "chat": [ { "rol": "yo", "texto": "...", "fecha": "..." } ],
   "resumenes": { "2026-12-14": "texto del resumen de esa semana" },
   "gasto": { "2026-12": 0.42 },
-  "config": { "workerUrl": "...", "token": "...", "recordatorios": { "agua": true } }
+  "config": { "ejercicio": { "sesiones_semana": 3 }, "workerUrl": "...", "token": "...", "recordatorios": { "agua": true } }
 }
 ```
 
@@ -101,7 +103,7 @@ Lo que se guarda cada vez que anoto algo.
 ## 4. Hábitos del día
 
 ```json
-{ "fecha": "2026-12-16", "agua_l": 1.5, "pasos": 4200, "bebidas": 0, "alcohol": 0 }
+{ "fecha": "2026-12-16", "agua_l": 1.5, "pasos": 4200, "bebidas": 0, "alcohol": 0, "peso_kg": null, "gym": 1 }
 ```
 
 ## 5. Medidas

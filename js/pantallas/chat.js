@@ -1,6 +1,6 @@
 /* Pantalla CHAT: conversar con Byte (puede buscar en la web y proponer recetas) */
 
-import { estado, guardar, pautaActiva, registrosDe, habitosDe } from "../estado.js";
+import { estado, guardar, pautaActiva, registrosDe, habitosDe, agregarRegistro } from "../estado.js";
 import { esc, hoyISO, avisar, nuevoId, fotoABase64, entero } from "../util.js";
 import { totalesDia, comidaSugerida, porcionesRestantes, nombreComida, porcionesTexto, normalizarPorciones } from "../calculos.js";
 import { byte } from "../ui.js";
@@ -65,14 +65,8 @@ export function render(app, refrescar, params) {
   app.querySelectorAll("[data-guardar-comida]").forEach((b) => b.addEventListener("click", () => {
     const m = estado.chat.slice(-40)[Number(b.dataset.guardarComida)];
     if (m.comidaGuardada) return;
-    const fecha = hoyISO();
     const c = m.comida;
-    if (!estado.registros[fecha]) estado.registros[fecha] = [];
-    estado.registros[fecha].push({
-      id: nuevoId(`${fecha}-${c.comida}`), fecha, comida: c.comida, hora: new Date().toTimeString().slice(0, 5),
-      descripcion: c.items.map((x) => x.nombre).join(", "), fuente: "chat",
-      items: c.items, totales: c.totales, porciones: normalizarPorciones(c.porciones), estimado: true,
-    });
+    agregarRegistro(hoyISO(), c.comida, { fuente: "chat", items: c.items, totales: c.totales, porciones: normalizarPorciones(c.porciones) });
     m.comidaGuardada = true; guardar(); avisar(`Guardado en ${nombreComida(c.comida)}`); refrescar();
   }));
   app.querySelectorAll("[data-receta]").forEach((b) => b.addEventListener("click", () => {
@@ -130,6 +124,8 @@ function contextoDia() {
     proxima_comida: siguiente,
     porciones_restantes_proxima: porcionesRestantes(hoy, siguiente, pauta).map((p) => `${p.total - p.usadas} ${p.nombre.toLowerCase()}`),
     recetas_guardadas: estado.recetas.slice(0, 30).map((r) => r.nombre),
+    gimnasio_semana: `${(estado.habitos[hoy]?.gym || 0)} hoy`,
+    tus_alimentos: estado.alimentos.slice().sort((a, b) => (b.usos || 0) - (a.usos || 0)).slice(0, 25).map((a) => `${a.nombre} (${a.cantidad}): ${Math.round(a.kcal)} kcal, ${a.pro}P ${a.cho}C ${a.gra}G`),
   };
 }
 

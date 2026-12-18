@@ -21,11 +21,13 @@ function vacio() {
     registros: {},           // { "2026-12-16": [registro, ...] }
     habitos: {},             // { "2026-12-16": { agua_l, pasos, bebidas, alcohol, peso_kg } }
     recetas: [],
+    alimentos: [],           // tu biblioteca: alimentos que ya calculó Byte (se reutilizan)
     medidas: [],             // controles con la nutricionista
     chat: [],                // [{ rol: "yo" | "byte", texto, fecha }]
     resumenes: {},           // { "2026-12-14": "texto del resumen de esa semana" }
     gasto: {},               // { "2026-12": usd_estimados }
     config: {
+      ejercicio: { sesiones_semana: 3 }, // meta del gimnasio (la pauta dice 3 veces o 150 min por semana)
       workerUrl: "",         // dirección del intermediario (paso 5)
       token: "",             // clave para que solo tú uses el intermediario
       recordatorios: {
@@ -72,8 +74,9 @@ export function registrosDe(fecha) {
 
 export function habitosDe(fecha = hoyISO()) {
   if (!estado.habitos[fecha]) {
-    estado.habitos[fecha] = { agua_l: 0, pasos: 0, bebidas: 0, alcohol: 0, peso_kg: null };
+    estado.habitos[fecha] = { agua_l: 0, pasos: 0, bebidas: 0, alcohol: 0, peso_kg: null, gym: 0 };
   }
+  if (estado.habitos[fecha].gym == null) estado.habitos[fecha].gym = 0;
   return estado.habitos[fecha];
 }
 
@@ -117,6 +120,9 @@ export function importarDatos(datos) {
       if (reales.length && String(r.id).startsWith("ej-")) continue;
       if (!estado.recetas.some((x) => x.id === r.id)) estado.recetas.push(r);
     }
+    for (const a of datos.alimentos || []) {
+      if (!estado.alimentos.some((x) => x.clave === a.clave)) estado.alimentos.push(a);
+    }
     if (datos.registros) Object.assign(estado.registros, datos.registros);
     if (datos.habitos) Object.assign(estado.habitos, datos.habitos);
     if (datos.resumenes) Object.assign(estado.resumenes, datos.resumenes);
@@ -148,4 +154,52 @@ export function exportarTodo() {
   const copia = JSON.parse(JSON.stringify(estado));
   copia.config.token = "";
   return JSON.stringify(copia, null, 2);
+}
+
+/* ---------- Registros y biblioteca de alimentos ---------- */
+
+/** Clave para reconocer un alimento aunque cambien mayúsculas o tildes. */
+export function claveAlimento(nombre, cantidad = "") {
+  return `${nombre} | ${cantidad}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+}
+
+/** Guarda (o suma uso a) cada alimento en tu biblioteca. */
+export function aprenderAlimentos(items = []) {
+  for (const it of items) {
+    if (!it?.nombre) continue;
+    const clave = claveAlimento(it.nombre, it.cantidad);
+    const ya = estado.alimentos.find((a) => a.clave === clave);
+    const datos = { nombre: it.nombre, cantidad: it.cantidad || "", kcal: it.kcal || 0, pro: it.pro || 0, cho: it.cho || 0, gra: it.gra || 0, etiquetas: it.etiquetas || {} };
+    if (ya) Object.assign(ya, datos, { usos: (ya.usos || 0) + 1, ultimo: new Date().toISOString().slice(0, 10) });
+    else estado.alimentos.push({ clave, ...datos, usos: 1, ultimo: new Date().toISOString().slice(0, 10) });
+  }
+}
+
+/** Agrega un registro de comida (desde Registrar, Chat o una receta). */
+export function agregarRegistro(fecha, comida, r) {
+  if (!estado.registros[fecha]) estado.registros[fecha] = [];
+  const items = (r.items || []).map(({ editando, ...x }) => x);
+  const registro = {
+    id: `${fecha}-${comida}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    fecha, comida, hora: new Date().toTimeString().slice(0, 5),
+    descripcion: r.descripcion || items.map((i) => i.nombre).join(", "),
+    fuente: r.fuente || "texto", items,
+    totales: r.totales || sumarItems(items),
+    porciones: r.porciones || {},
+    estimado: r.estimado !== false,
+  };
+  estado.registros[fecha].push(registro);
+  aprenderAlimentos(items);
+  guardar();
+  return registro;
+}
+
+export function sumarItems(items = []) {
+  return items.reduce((t, i) => ({ kcal: t.kcal + (+i.kcal || 0), pro: t.pro + (+i.pro || 0), cho: t.cho + (+i.cho || 0), gra: t.gra + (+i.gra || 0) }), { kcal: 0, pro: 0, cho: 0, gra: 0 });
+}
+
+export function borrarRegistro(fecha, id) {
+  estado.registros[fecha] = (estado.registros[fecha] || []).filter((r) => r.id !== id);
+  if (!estado.registros[fecha].length) delete estado.registros[fecha];
+  guardar();
 }

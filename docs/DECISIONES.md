@@ -132,3 +132,12 @@ creó dentro de ese workspace.
 **Alternativa:** una organización aparte con otro correo (más separación de facturación).
 **Por qué:** las keys quedan amarradas a su workspace, así que el gasto de Byte nunca puede
 pasar de 5 USD aunque la organización permita más.
+
+## D20 · Salidas estructuradas en vez de herramientas forzadas
+**Fecha:** 18 dic 2026
+**Reemplaza a:** D15.
+**Contexto:** Claude Sonnet 5.5 responde error 400 a `tool_choice` de tipo `tool` o `any`.
+**Elegido:** `output_config.format` (JSON schema) en `/comida` y `/pauta`. El chat sigue con
+herramientas en modo automático (`anotar_comida`, `proponer_receta`, búsqueda web).
+**Consecuencia:** los esquemas usan claves fijas y listas en vez de mapas libres, y el worker
+traduce al formato de la app.

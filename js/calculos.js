@@ -182,10 +182,49 @@ export function metasSemana(fecha = hoyISO(), pauta = pautaActiva()) {
     });
 }
 
+/** Metas de la semana + gimnasio (para Progreso). */
+export function metasSemanaConGym(fecha = hoyISO(), pauta = pautaActiva()) {
+  const g = gymSemana(fecha);
+  return [{ nombre: "Gimnasio", etiqueta: "gym", meta: g.meta, valor: g.valor, tipo: "min", frecuencia: "semanal" }, ...metasSemana(fecha, pauta)];
+}
+
 /* ---------- Anillo ---------- */
 export const LARGO_ANILLO = 2 * Math.PI * 70; // ≈ 440
 
 export function desfaseAnillo(consumido, meta) {
   const p = meta ? Math.min(1, consumido / meta) : 0;
   return LARGO_ANILLO * (1 - p);
+}
+
+/* ---------- Comidas frecuentes ----------
+   Agrupa tus registros de los últimos 60 días por sus alimentos
+   (sin importar el orden) y devuelve los que se repiten. */
+export function comidasFrecuentes(comida = null, hasta = hoyISO(), dias = 60) {
+  const grupos = new Map();
+  for (let i = 0; i < dias; i++) {
+    const f = sumarDias(hasta, -i);
+    for (const r of registrosDe(f)) {
+      if (comida && r.comida !== comida) continue;
+      if (!r.items?.length) continue;
+      const firma = r.items.map((x) => `${x.nombre}|${x.cantidad}`.toLowerCase()).sort().join(" + ");
+      const g = grupos.get(firma) || { firma, veces: 0, ultimo: f, registro: r };
+      g.veces++;
+      if (f >= g.ultimo) { g.ultimo = f; g.registro = r; }
+      grupos.set(firma, g);
+    }
+  }
+  return [...grupos.values()].filter((g) => g.veces >= 2).sort((a, b) => b.veces - a.veces || b.ultimo.localeCompare(a.ultimo)).slice(0, 5);
+}
+
+/** Alimentos de tu biblioteca, los más usados primero. */
+export function alimentosFrecuentes(n = 8) {
+  return [...estado.alimentos].sort((a, b) => (b.usos || 0) - (a.usos || 0) || (b.ultimo || "").localeCompare(a.ultimo || "")).slice(0, n);
+}
+
+/* ---------- Gimnasio ---------- */
+export function gymSemana(fecha = hoyISO()) {
+  const lunes = lunesDe(fecha);
+  let n = 0;
+  for (let i = 0; i < 7; i++) n += estado.habitos[sumarDias(lunes, i)]?.gym || 0;
+  return { valor: n, meta: estado.config.ejercicio?.sesiones_semana || 3 };
 }

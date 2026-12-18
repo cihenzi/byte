@@ -58,6 +58,19 @@ export function render(app, refrescar) {
     <span class="nota">Es una estimación de la app. El gasto real y el tope están en <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>.</span>
   </section>
 
+  <section class="glass pila">
+    <h2 class="chrome">Metas propias</h2>
+    <div class="fila-interruptor" style="border: 0; padding: 0">
+      <label class="pila-apretada" for="meta-gym" style="flex: 1"><span class="fuerte">Gimnasio</span><span class="nota">Sesiones por semana (tu pauta dice 3 veces o 150 min)</span></label>
+      <input id="meta-gym" class="campo" style="width: 80px; text-align: center" inputmode="numeric" value="${estado.config.ejercicio?.sesiones_semana || 3}">
+    </div>
+    <div class="fila-interruptor" style="border: 0; padding: 0">
+      <span class="pila-apretada" style="flex: 1"><span class="fuerte">Tus alimentos guardados</span><span class="nota">Byte los reutiliza para no recalcular</span></span>
+      <span class="sys" style="font-size: 20px">${estado.alimentos.length}</span>
+      ${estado.alimentos.length ? `<button class="mini" id="limpiar-alimentos">VACIAR</button>` : ""}
+    </div>
+  </section>
+
   <section class="glass" style="padding-top: 6px">
     <h2 class="chrome" style="margin-top: 8px">Recordatorios</h2>
     <span class="sys" style="font-size: 15px; color: var(--text-faint)">ELIGE CUÁLES QUIERES QUE TE LLEGUEN</span>
@@ -116,6 +129,15 @@ export function render(app, refrescar) {
     catch (err) { avisar(`No conecta: ${err.message}`); }
   });
 
+  app.querySelector("#meta-gym").addEventListener("change", (e) => {
+    const n = Math.max(1, Math.min(14, Math.round(Number(e.target.value) || 3)));
+    estado.config.ejercicio = { ...(estado.config.ejercicio || {}), sesiones_semana: n };
+    guardar(); avisar(`Meta de gimnasio: ${n} por semana`); refrescar();
+  });
+  app.querySelector("#limpiar-alimentos")?.addEventListener("click", () => {
+    if (!confirm("¿Vaciar tu biblioteca de alimentos? Tus registros no se borran.")) return;
+    estado.alimentos = []; guardar(); refrescar();
+  });
   app.querySelectorAll("[data-rec]").forEach((b) => b.addEventListener("click", () => {
     const k = b.dataset.rec;
     estado.config.recordatorios[k] = !estado.config.recordatorios[k];

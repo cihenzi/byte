@@ -66,7 +66,10 @@ function contextoPauta() {
 
 /** Describe o foto de una comida → alimentos con macros y porciones. */
 export function analizarComida({ texto, imagenBase64, comida, restante }) {
-  return llamar("/comida", { texto, imagenBase64, comida, restante, pauta: contextoPauta() });
+  // Tus alimentos más usados: Byte reutiliza esos valores en vez de recalcular
+  const conocidos = estado.alimentos.slice().sort((a, b) => (b.usos || 0) - (a.usos || 0)).slice(0, 40)
+    .map(({ nombre, cantidad, kcal, pro, cho, gra }) => ({ nombre, cantidad, kcal, pro, cho, gra }));
+  return llamar("/comida", { texto, imagenBase64, comida, restante, conocidos, pauta: contextoPauta() });
 }
 
 /** PDF de la nutricionista → pauta(s) en el formato de la app. */

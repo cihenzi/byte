@@ -283,3 +283,80 @@ intentara buscar en la web los valores de alimentos comunes y la búsqueda queda
     y sugiere subir fotos de las páginas.
   - `sw.js` → `byte-v4`.
 - **Publicar:** `npx wrangler deploy` (worker) y `git push` (app).
+
+### Arreglo · Error "tool_choice" al calcular con foto o leer la pauta (18 dic 2026)
+- **Síntoma:** la app mostraba un error que mencionaba `tool_choice`.
+- **Causa:** Claude Sonnet 5.5 (el modelo de fotos, pautas y resumen) no acepta
+  "herramientas forzadas" (`tool_choice: {type: "tool"}`): responde error 400. Haiku sí lo
+  acepta, por eso el texto en Registrar no fallaba.
+- **Cambio en `worker/src/index.js`:** `/comida` y `/pauta` ahora usan **salidas
+  estructuradas** (`output_config.format` con `json_schema`): Claude responde un JSON que
+  cumple el esquema.
+  - Reglas de esos esquemas: todos los objetos con `additionalProperties: false`, todas las
+    propiedades obligatorias y sin "mapas libres". Por eso:
+    - las porciones tienen claves fijas (frutas, vegetales, almidones, proteinas, lacteos,
+      grasa_t1, grasa_t2) y los grupos que no aplican vienen en 0;
+    - las etiquetas vienen como lista `[{etiqueta, cantidad}]`;
+    - las comidas de una pauta vienen como lista `[{comida, porciones}]`;
+    - si un dato no aparece en el PDF, Claude pone 0 o "".
+  - El worker convierte todo eso de vuelta al formato de siempre (quita ceros, arma objetos),
+    así que la app no cambió.
+- **Publicar:** solo `npx wrangler deploy` en `worker/` (la app no cambió).
+
+### Arreglo · Chat: "No alcancé a armar la respuesta (motivo: max_tokens)" (18 dic 2026)
+- **Síntoma:** a la pregunta "¿Cuáles son las grasas tipo 1?" Byte respondió con ese mensaje.
+- **Causa:** los modelos nuevos "piensan" antes de responder, y ese pensamiento cuenta dentro
+  de `max_tokens`. El chat tenía un tope de 1.200 y se gastaba entero pensando, sin dejar
+  espacio para el texto. (Probablemente también era la causa del primer "No tengo una
+  respuesta para eso".)
+- **Cambio en `worker/src/index.js`:**
+  - Topes más altos: chat 4.000, comida 6.000, pauta 20.000, resumen 4.000. Solo se paga lo
+    que se usa, no el tope.
+  - `output_config.effort`: `"low"` en chat, comida y resumen (piensa menos, responde
+    más rápido y más barato); `"medium"` al leer pautas, donde importa la precisión.
+- **Publicar:** `npx wrangler deploy` en `worker/`.
+
+---
+
+## Mejoras · Corregir registros, "lo de siempre", biblioteca de alimentos y gimnasio (18 dic 2026)
+
+**Pedido:** (1) en Registrar poder ver y corregir lo ya anotado, más que solo macros, y ver
+las comidas más comunes; (2) registrar la meta del gimnasio; (3) guardar alimentos y marcas
+recurrentes para no recalcularlos.
+
+### 1. Registrar
+- Sección **"Ya anotaste en [comida]"**: cada registro se despliega y muestra sus alimentos
+  con cantidad, kcal y macros. Botones: **Corregir** (editar nombre, cantidad, kcal, P, C, G
+  de cada alimento; los totales se recalculan), **Mover a…** otra comida y **Borrar**.
+- Sección **"Lo de siempre"**: comidas que se repitieron al menos 2 veces en los últimos 60
+  días (se reconocen por sus alimentos, sin importar el orden). Un toque las vuelve a
+  registrar, sin llamar a Byte.
+- **"Tus alimentos"**: los alimentos más usados como botones; cada toque suma ese alimento
+  a la comida que estás armando, sin llamar a Byte. Después se ajusta con el lápiz.
+
+### 2. Gimnasio
+- Hoy: tarjeta **GYM.EXE** con sesiones de la semana y botón **"+ Sesión hoy"**.
+- Meta por defecto: 3 por semana (la pauta dice 3 veces o 150 min). Se cambia en
+  Ajustes → Metas propias.
+- Progreso: "Gimnasio" aparece primero en las metas de la semana.
+- Se guarda en `habitos[fecha].gym` y `config.ejercicio.sesiones_semana`.
+
+### 3. Biblioteca de alimentos (`estado.alimentos`)
+- Cada vez que se guarda un registro (desde Registrar, Chat, receta o "lo de siempre"),
+  sus alimentos se guardan o suman un uso en la biblioteca.
+- Al pedirle a Byte que calcule (`/comida`), la app manda los 40 alimentos más usados y el
+  worker le indica a Claude que use esos valores exactos si coinciden. En el chat también
+  van los 25 más usados. Así tus marcas y porciones quedan siempre iguales.
+- Ajustes → Metas propias muestra cuántos hay y permite vaciar la biblioteca.
+
+### Archivos
+`js/estado.js` (agregarRegistro, borrarRegistro, aprenderAlimentos, biblioteca y meta gym),
+`js/calculos.js` (comidasFrecuentes, alimentosFrecuentes, gymSemana, metasSemanaConGym),
+`js/api.js`, `js/pantallas/registrar.js`, `hoy.js`, `progreso.js`, `ajustes.js`, `chat.js`,
+`css/pantallas.css`, `worker/src/index.js`, `sw.js` → `byte-v5`.
+
+**Verificado** en el entorno de prueba: editar un alimento recalcula totales, "lo de siempre"
+aparece con 3 desayunos iguales y se repite con un toque, los alimentos se suman a la
+comida, la sesión de gym cuenta en Hoy y en Progreso, sin errores.
+
+**Publicar:** `npx wrangler deploy` en `worker/` y `git push` (app).

@@ -4,7 +4,7 @@ import { estado, guardar, pautaActiva, habitosDe } from "../estado.js";
 import { hoyISO, fechaLarga, entero, decimal, numero, diasEntre, avisar, esc } from "../util.js";
 import {
   totalesDia, porcionesTexto, nombreComida, registrosDeComida, sumar,
-  kcalEstimadasComida, avancePlan, proximoPesaje, metasSemana,
+  kcalEstimadasComida, avancePlan, proximoPesaje, metasSemana, gymSemana,
 } from "../calculos.js";
 import { anillo, barraMacro, pixeles, byte, vacioByte } from "../ui.js";
 
@@ -22,6 +22,7 @@ export function render(app, refrescar) {
   const metaAgua = metaHabito(pauta, "agua", 2.5);
   const metaPasos = metaHabito(pauta, "pasos", 6500);
   const bebidas = metasSemana(hoy, pauta).find((m) => m.etiqueta === "bebida");
+  const gym = gymSemana(hoy);
   const pesaje = proximoPesaje(hoy);
   const diasPesaje = diasEntre(hoy, pesaje);
 
@@ -108,6 +109,17 @@ export function render(app, refrescar) {
       <label class="oculto" for="peso">Peso de hoy en kg</label>
       <input class="mini-input" id="peso" inputmode="decimal" placeholder="Anotar kg" value="">
     </div>
+    <div class="glass habito habito--ancho">
+      <div class="seccion-titulo">
+        <span class="sys" style="color: var(--holo-cian)">GYM.EXE</span>
+        <span class="habito__valor">${gym.valor} <span class="habito__meta">de ${gym.meta} esta semana${h.gym ? ` · hoy ${h.gym}` : ""}</span></span>
+      </div>
+      ${pixeles(gym.meta, gym.valor, "var(--holo-cian)")}
+      <div class="mini-botones">
+        <button class="mini" data-gym="-1" aria-label="Quitar una sesión de hoy">−</button>
+        <button class="mini" data-gym="1">+ SESIÓN HOY</button>
+      </div>
+    </div>
   </section>
 
   <section class="pila">
@@ -130,6 +142,10 @@ export function render(app, refrescar) {
   app.querySelectorAll("[data-bebida]").forEach((b) => b.addEventListener("click", () => {
     h.bebidas = Math.max(0, h.bebidas + Number(b.dataset.bebida));
     guardar(); refrescar();
+  }));
+  app.querySelectorAll("[data-gym]").forEach((b) => b.addEventListener("click", () => {
+    h.gym = Math.max(0, (h.gym || 0) + Number(b.dataset.gym));
+    guardar(); if (Number(b.dataset.gym) > 0) avisar("Sesión anotada 💪"); refrescar();
   }));
   app.querySelector("#pasos").addEventListener("change", (e) => {
     h.pasos = Math.round(numero(e.target.value)); guardar(); refrescar();

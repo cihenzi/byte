@@ -1,10 +1,11 @@
 /* Pantalla REGISTRAR: describir o fotografiar una comida, Byte calcula */
 
-import { estado, guardar, pautaActiva, registrosDe } from "../estado.js";
+import { estado, guardar, pautaActiva, registrosDe, agregarRegistro, borrarRegistro, sumarItems } from "../estado.js";
 import { hoyISO, esc, entero, decimal, numero, nuevoId, avisar, fotoABase64 } from "../util.js";
 import {
   porcionesRestantes, porcionesTexto, nombreComida, comidaSugerida,
   kcalEstimadasComida, registrosDeComida, sumar, normalizarPorciones,
+  comidasFrecuentes, alimentosFrecuentes,
 } from "../calculos.js";
 import { cuadros, byte, cabecera, ventana } from "../ui.js";
 import { analizarComida, byteConectado } from "../api.js";
@@ -16,6 +17,8 @@ let foto = null;          // base64 de la foto elegida
 let texto = "";
 let pensando = false;
 let manual = false;
+let editandoId = null;     // registro de hoy que se está corrigiendo
+let abiertoId = null;      // registro de hoy desplegado
 let recetaPendiente = null; // receta de la pauta a la que Byte le está calculando macros
 
 const COLORES = { frutas: "#FF9AE0", vegetales: "#9FE1CB", almidones: "#7FD8FF", proteinas: "#B8A9FF", lacteos: "#EDEFF5", grasa_t1: "#F4C6E4", grasa_t2: "#FFB3DD" };
@@ -62,9 +65,13 @@ export function render(app, refrescar, params) {
     <span class="nota">Los cuadros llenos son lo que ya anotaste.</span>
   </section>
 
+  ${seccionAnotado(hoy, claves)}
+
   ${manual ? formularioManual() : formularioByte()}
 
   ${resultado ? tarjetaResultado(resultado) : ""}
+
+  ${seccionAtajos()}
 
   ${recetas.length ? `<section class="pila">
     <div class="seccion-titulo"><h2 class="chrome">Tus recetas</h2><a class="sys" href="#recetas" style="text-decoration: none">VER TODAS &gt;</a></div>
@@ -151,6 +158,51 @@ export function render(app, refrescar, params) {
   });
   app.querySelector("#descartar")?.addEventListener("click", () => { resultado = null; recetaPendiente = null; refrescar(); });
 
+  /* --- Lo ya anotado: ver, corregir, mover, borrar --- */
+  app.querySelectorAll("[data-abrir]").forEach((b) => b.addEventListener("click", () => {
+    abiertoId = abiertoId === b.dataset.abrir ? null : b.dataset.abrir; editandoId = null; refrescar();
+  }));
+  app.querySelectorAll("[data-corregir]").forEach((b) => b.addEventListener("click", () => {
+    editandoId = editandoId === b.dataset.corregir ? null : b.dataset.corregir; abiertoId = b.dataset.corregir; refrescar();
+  }));
+  app.querySelectorAll("[data-reg-campo]").forEach((inp) => inp.addEventListener("change", () => {
+    const reg = registrosDe(hoy).find((r) => r.id === editandoId);
+    const [i, campo] = inp.dataset.regCampo.split(":");
+    reg.items[Number(i)][campo] = campo === "nombre" || campo === "cantidad" ? inp.value : numero(inp.value);
+    reg.totales = sumarItems(reg.items);
+    reg.descripcion = reg.items.map((x) => x.nombre).join(", ");
+    guardar(); refrescar();
+  }));
+  app.querySelectorAll("[data-reg-quitar]").forEach((b) => b.addEventListener("click", () => {
+    const reg = registrosDe(hoy).find((r) => r.id === editandoId);
+    reg.items.splice(Number(b.dataset.regQuitar), 1);
+    if (!reg.items.length) { borrarRegistro(hoy, reg.id); editandoId = null; avisar("Registro borrado"); return refrescar(); }
+    reg.totales = sumarItems(reg.items); guardar(); refrescar();
+  }));
+  app.querySelectorAll("[data-mover]").forEach((sel) => sel.addEventListener("change", () => {
+    const reg = registrosDe(hoy).find((r) => r.id === sel.dataset.mover);
+    reg.comida = sel.value; guardar(); avisar(`Movido a ${nombreComida(sel.value)}`);
+    comida = sel.value; refrescar();
+  }));
+  app.querySelectorAll("[data-borrar-reg]").forEach((b) => b.addEventListener("click", () => {
+    if (!confirm("¿Borrar este registro?")) return;
+    borrarRegistro(hoy, b.dataset.borrarReg); editandoId = null; abiertoId = null;
+    avisar("Registro borrado"); refrescar();
+  }));
+
+  /* --- Atajos: comidas frecuentes y tus alimentos (sin llamar a Byte) --- */
+  app.querySelectorAll("[data-frecuente]").forEach((b) => b.addEventListener("click", () => {
+    const r = comidasFrecuentes(comida)[Number(b.dataset.frecuente)].registro;
+    agregarRegistro(hoy, comida, { descripcion: r.descripcion, fuente: "frecuente", items: r.items.map((x) => ({ ...x })), totales: { ...r.totales }, porciones: { ...r.porciones }, estimado: r.estimado });
+    avisar(`Agregado a ${nombreComida(comida)}`); refrescar();
+  }));
+  app.querySelectorAll("[data-alimento]").forEach((b) => b.addEventListener("click", () => {
+    const a = estado.alimentos.find((x) => x.clave === b.dataset.alimento);
+    const item = { nombre: a.nombre, cantidad: a.cantidad, kcal: a.kcal, pro: a.pro, cho: a.cho, gra: a.gra, etiquetas: a.etiquetas || {} };
+    if (!resultado) resultado = { items: [], totales: {}, porciones: {}, fuente: "biblioteca", descripcion: "", estimado: true, comentario: "De tu biblioteca: no gastó consultas a Byte. Corrige la cantidad con el lápiz si comiste otra porción." };
+    resultado.items.push(item); recalcular(resultado); refrescar();
+  }));
+
   app.querySelectorAll("[data-receta]").forEach((b) => b.addEventListener("click", async () => {
     const r = estado.recetas.find((x) => x.id === b.dataset.receta);
     if (r.totales?.kcal) {
@@ -175,6 +227,73 @@ export function render(app, refrescar, params) {
 }
 
 /* ---------- Piezas de la pantalla ---------- */
+
+function seccionAnotado(hoy, claves) {
+  const regs = registrosDeComida(hoy, comida);
+  if (!regs.length) return "";
+  return `<section class="glass pila">
+    <div class="seccion-titulo"><span class="sys" style="color: var(--holo-cian)">YA ANOTASTE EN ${esc(nombreComida(comida).toUpperCase())}</span><span class="sys">${entero(sumar(regs).kcal)} KCAL</span></div>
+    ${regs.map((r) => {
+      const abierto = abiertoId === r.id, editando = editandoId === r.id;
+      return `<div class="registro">
+        <button class="registro__cabeza" data-abrir="${esc(r.id)}" aria-expanded="${abierto}">
+          <span class="pila-apretada" style="flex: 1; min-width: 0; text-align: left">
+            <span class="fuerte">${esc(r.descripcion || r.items.map((i) => i.nombre).join(", "))}</span>
+            <span class="sys" style="font-size: 15px; color: var(--text-faint)">${esc(r.hora || "")} · ${entero(r.totales.pro)}P · ${entero(r.totales.cho)}C · ${entero(r.totales.gra)}G</span>
+          </span>
+          <span class="sys">${entero(r.totales.kcal)}</span>
+          <span class="sys" aria-hidden="true">${abierto ? "▾" : "▸"}</span>
+        </button>
+        ${abierto ? `<div class="registro__detalle pila">
+          ${r.items.map((it, i) => editando ? `<div class="fila-item fila-item--edit">
+              <input class="campo" data-reg-campo="${i}:nombre" value="${esc(it.nombre)}" aria-label="Nombre">
+              <div class="grilla-5">
+                <input class="campo" data-reg-campo="${i}:cantidad" value="${esc(it.cantidad)}" aria-label="Cantidad">
+                <input class="campo" data-reg-campo="${i}:kcal" value="${it.kcal}" aria-label="Kcal" inputmode="decimal">
+                <input class="campo" data-reg-campo="${i}:pro" value="${it.pro}" aria-label="Proteína" inputmode="decimal">
+                <input class="campo" data-reg-campo="${i}:cho" value="${it.cho}" aria-label="Carbos" inputmode="decimal">
+                <input class="campo" data-reg-campo="${i}:gra" value="${it.gra}" aria-label="Grasas" inputmode="decimal">
+              </div>
+              <button class="mini" data-reg-quitar="${i}" style="align-self: flex-start">QUITAR ALIMENTO</button>
+            </div>` : `<div class="fila-item">
+              <span class="pila-apretada" style="flex: 1; min-width: 0"><span>${esc(it.nombre)} · ${esc(it.cantidad)}</span>
+              <span class="sys" style="font-size: 15px; color: var(--text-faint)">${decimal(it.pro)}P · ${decimal(it.cho)}C · ${decimal(it.gra)}G</span></span>
+              <span class="sys">${entero(it.kcal)}</span>
+            </div>`).join("")}
+          ${editando ? `<span class="nota">Los cambios se guardan al salir de cada casilla. Columnas: cantidad · kcal · P · C · G.</span>` : ""}
+          <div class="fila-acciones" style="flex-wrap: wrap">
+            <button class="mini" data-corregir="${esc(r.id)}">${editando ? "LISTO" : "CORREGIR"}</button>
+            <label class="oculto" for="mover-${esc(r.id)}">Mover a otra comida</label>
+            <select class="mini" id="mover-${esc(r.id)}" data-mover="${esc(r.id)}">
+              ${claves.map((c) => `<option value="${c}" ${c === r.comida ? "selected" : ""}>${c === r.comida ? "MOVER A…" : nombreComida(c).toUpperCase()}</option>`).join("")}
+            </select>
+            <button class="mini" data-borrar-reg="${esc(r.id)}">BORRAR</button>
+          </div>
+        </div>` : ""}
+      </div>`;
+    }).join("")}
+  </section>`;
+}
+
+function seccionAtajos() {
+  const frecuentes = comidasFrecuentes(comida);
+  const alimentos = alimentosFrecuentes(8);
+  if (!frecuentes.length && !alimentos.length) return "";
+  return `<section class="pila">
+    ${frecuentes.length ? `<div class="seccion-titulo"><h2 class="chrome">Lo de siempre</h2><span class="sys" style="font-size: 15px; color: var(--text-faint)">SIN GASTAR CONSULTAS</span></div>
+    ${frecuentes.map((g, i) => `<div class="glass fila-receta">
+      <div class="pila-apretada" style="flex: 1; min-width: 0">
+        <span class="fuerte">${esc(g.registro.descripcion || g.registro.items.map((x) => x.nombre).join(", "))}</span>
+        <span class="sys" style="font-size: 15px; color: var(--text-faint)">${g.veces} VECES · ${entero(g.registro.totales.kcal)} KCAL · ${entero(g.registro.totales.pro)}P</span>
+      </div>
+      <button class="cuadro-btn" data-frecuente="${i}" aria-label="Repetir esta comida">+</button>
+    </div>`).join("")}` : ""}
+    ${alimentos.length ? `<span class="sys" style="color: var(--holo-lila); margin-top: 4px">TUS ALIMENTOS · TOCA PARA SUMAR</span>
+    <div class="chips chips--envolver">
+      ${alimentos.map((a) => `<button class="chip chip--redondo" data-alimento="${esc(a.clave)}">${esc(a.nombre)} · ${esc(a.cantidad)}</button>`).join("")}
+    </div>` : ""}
+  </section>`;
+}
 
 function formularioByte() {
   return `<section class="glass pila" style="border-color: var(--pink)">
@@ -261,16 +380,11 @@ function limpiarItem(i) {
 }
 
 function guardarRegistro(r, fecha) {
-  if (!estado.registros[fecha]) estado.registros[fecha] = [];
-  estado.registros[fecha].push({
-    id: nuevoId(`${fecha}-${comida}`),
-    fecha, comida, hora: new Date().toTimeString().slice(0, 5),
+  agregarRegistro(fecha, comida, {
     descripcion: r.descripcion || "", fuente: r.fuente || "texto",
     items: (r.items || []).map(limpiarItem), totales: r.totales,
-    porciones: normalizarPorciones(r.porciones || {}),
-    estimado: r.estimado !== false,
+    porciones: normalizarPorciones(r.porciones || {}), estimado: r.estimado !== false,
   });
-  guardar();
 }
 
 /** Dictado por voz con la API del navegador (Chrome, Safari). */

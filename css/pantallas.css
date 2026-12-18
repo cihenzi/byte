@@ -114,6 +114,14 @@ button:disabled { opacity: 0.5; cursor: default; }
 .carga { height: 6px; border: 1px solid var(--holo-cian); overflow: hidden; margin-top: 6px; }
 .carga__barra { width: 40%; height: 100%; background: var(--holo-cian); }
 
+/* Registros ya anotados (Registrar) */
+.registro { border-bottom: 1px solid var(--border-faint); }
+.registro:last-child { border-bottom: 0; }
+.registro__cabeza { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.registro__detalle { padding: 0 0 12px 8px; border-left: 2px solid var(--holo-cian); margin-left: 2px; }
+select.mini { padding-right: 8px; background: var(--bg-input); }
+.habito--ancho { grid-column: 1 / -1; }
+
 /* ---------- Progreso ---------- */
 .bloques { display: flex; gap: 3px; }
 .bloques span { flex: 1; height: 18px; border: 1px solid var(--pink); }

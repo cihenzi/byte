@@ -2,7 +2,7 @@
 
 import { estado, guardar, pautaActiva, registrosDe } from "../estado.js";
 import { hoyISO, esc, entero, decimal, diaMes, lunesDe, sumarDias, avisar, nuevoId, numero, deISO } from "../util.js";
-import { avancePlan, proximoControl, adherencia, metasSemana, totalesDia, estadoDia } from "../calculos.js";
+import { avancePlan, proximoControl, adherencia, metasSemanaConGym, totalesDia, estadoDia } from "../calculos.js";
 import { cabecera, ventana, byte, vacioByte } from "../ui.js";
 import { resumenSemanal, byteConectado } from "../api.js";
 
@@ -16,7 +16,7 @@ export function render(app, refrescar) {
   const plan = avancePlan(pauta);
   const control = proximoControl(pauta);
   const adh = adherencia();
-  const metas = metasSemana(hoy, pauta);
+  const metas = metasSemanaConGym(hoy, pauta);
   const lunes = lunesDe(hoy);
   const resumen = estado.resumenes[lunes];
   const pesos = Object.entries(estado.habitos).filter(([, h]) => h.peso_kg).map(([f, h]) => ({ fecha: f, valor: h.peso_kg })).sort((a, b) => a.fecha.localeCompare(b.fecha));

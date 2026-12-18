@@ -66,6 +66,9 @@ function json(datos, estado, cors) {
   return new Response(JSON.stringify(datos), { status: estado, headers: { ...cors, "Content-Type": "application/json" } });
 }
 
+/* Nota sobre max_tokens y effort: los modelos nuevos "piensan" antes de responder y
+   ese pensamiento cuenta dentro de max_tokens. Por eso los topes son holgados y el
+   esfuerzo (output_config.effort) va en "low" salvo al leer pautas. Ver bitácora. */
 async function claude(env, pedido) {
   const resp = await fetch(API, {
     method: "POST",
@@ -102,6 +105,40 @@ function resultadoHerramienta(respuesta, nombre) {
   return bloque.input;
 }
 
+
+/* ---------- Salidas estructuradas ----------
+   Claude responde un JSON que cumple exactamente el esquema
+   (output_config.format). Reemplaza a las "herramientas forzadas",
+   que Claude Sonnet 5.5 no acepta (ver docs/DECISIONES.md, D20).
+   Reglas del esquema: todo objeto con additionalProperties: false
+   y sin mapas libres (por eso porciones tiene claves fijas). */
+async function claudeJSON(env, { model, system, content, schema, max_tokens, esfuerzo = "low" }) {
+  const r = await claude(env, {
+    model, max_tokens, system,
+    output_config: { effort: esfuerzo, format: { type: "json_schema", schema } },
+    messages: [{ role: "user", content }],
+  });
+  if (r.stop_reason === "max_tokens") throw new Error("La respuesta quedó cortada. Intenta de nuevo.");
+  const texto = r.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  try {
+    return { datos: JSON.parse(texto), respuesta: r };
+  } catch {
+    throw new Error("Claude no devolvió el formato esperado");
+  }
+}
+
+const num = { type: "number" };
+const txt = { type: "string" };
+const objeto = (props) => ({ type: "object", properties: props, required: Object.keys(props), additionalProperties: false });
+const lista = (items) => ({ type: "array", items });
+
+const GRUPOS_PORCION = ["frutas", "vegetales", "almidones", "proteinas", "lacteos", "grasa_t1", "grasa_t2"];
+const GRUPOS_PAUTA = ["frutas", "vegetales", "almidones", "proteinas_baja_grasa", "proteinas_media_grasa", "lacteos", "grasa_t1", "grasa_t2"];
+const porcionesFijas = (claves) => objeto(Object.fromEntries(claves.map((k) => [k, num])));
+
+/** {frutas: 2, almidones: 0, ...} → {frutas: 2} */
+const sinCeros = (obj = {}) => Object.fromEntries(Object.entries(obj).filter(([, v]) => Number(v)));
+
 const BYTE = `Eres Byte, la mascota de una app personal de seguimiento nutricional. Hablas en español de Chile, cercano y breve (es una pantalla de celular). La usuaria sigue una pauta de su nutricionista organizada por porciones de intercambio; respétala siempre y no la contradigas. No haces diagnósticos médicos ni recomiendas déficits más agresivos que los de la pauta; si algo suena a un tema de salud, sugiere conversarlo con su nutricionista.`;
 
 const PORCIONES = {
@@ -112,7 +149,7 @@ const PORCIONES = {
 
 /* ---------- /comida ---------- */
 
-async function analizarComida({ texto, imagenBase64, comida, restante, pauta }, env) {
+async function analizarComida({ texto, imagenBase64, comida, restante, pauta, conocidos = [] }, env) {
   if (!texto && !imagenBase64) throw new Error("Falta la descripción o la foto");
   const modelo = imagenBase64 ? env.MODELO_PRECISO : env.MODELO_RAPIDO;
   const etiquetas = (pauta?.metas_habitos || []).filter((m) => m.frecuencia === "semanal").map((m) => m.etiqueta);
@@ -125,48 +162,31 @@ async function analizarComida({ texto, imagenBase64, comida, restante, pauta }, 
 Descripción: ${texto || "(solo foto)"}
 Le quedaba en esta comida según su pauta: ${JSON.stringify(restante || {})}.
 Pauta (metas y equivalencias): ${JSON.stringify({ metas: pauta?.metas, comidas: pauta?.comidas, equivalencias: pauta?.equivalencias })}
+Alimentos que ella ya registró antes (sus marcas y porciones habituales): ${JSON.stringify(conocidos.slice(0, 40))}
+Si un alimento coincide con uno de esa lista, usa exactamente su nombre y sus valores (ajusta proporcionalmente si la cantidad es distinta).
 
-Separa la comida en alimentos, estima cantidades si no las dice (usa porciones chilenas típicas), calcula kcal y macros de cada uno, y tradúcelo a porciones de intercambio usando las equivalencias de la pauta cuando existan. Marca cada alimento con las etiquetas que correspondan de esta lista: ${etiquetas.join(", ") || "(ninguna)"}; para huevo_entero indica cuántas unidades. En "comentario" di en 1 o 2 frases cómo calza con lo que le quedaba (si se pasa o le falta algo, dilo sin dramatismo).`,
+Separa la comida en alimentos, estima cantidades si no las dice (usa porciones chilenas típicas), calcula kcal y macros de cada uno, y tradúcelo a porciones de intercambio usando las equivalencias de la pauta cuando existan. En "etiquetas" de cada alimento pon las que correspondan de esta lista (puede quedar vacía): ${etiquetas.join(", ") || "(ninguna)"}; para huevo_entero, cantidad = unidades; para las demás, 1. En "porciones" pon 0 en los grupos que no apliquen. En "comentario" di en 1 o 2 frases cómo calza con lo que le quedaba (si se pasa o le falta algo, dilo sin dramatismo).`,
   });
 
-  const r = await claude(env, {
-    model: modelo,
-    max_tokens: 1500,
-    system: BYTE,
-    tools: [{
-      name: "registrar_comida",
-      description: "Devuelve la comida separada en alimentos con macros y porciones.",
-      input_schema: {
-        type: "object",
-        properties: {
-          items: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                nombre: { type: "string" }, cantidad: { type: "string", description: "Ej: 180 g, 1 unidad, 2 cdas" },
-                kcal: { type: "number" }, pro: { type: "number" }, cho: { type: "number" }, gra: { type: "number" },
-                etiquetas: { type: "object", additionalProperties: { type: "number" }, description: "Ej: {\"huevo_entero\": 2, \"fruta\": 1}" },
-              },
-              required: ["nombre", "cantidad", "kcal", "pro", "cho", "gra"],
-            },
-          },
-          porciones: PORCIONES,
-          comentario: { type: "string" },
-          nombre_sugerido: { type: "string", description: "Nombre corto por si la guarda como receta" },
-        },
-        required: ["items", "porciones", "comentario"],
-      },
-    }],
-    tool_choice: { type: "tool", name: "registrar_comida" },
-    messages: [{ role: "user", content: contenido }],
+  const esquema = objeto({
+    items: lista(objeto({
+      nombre: txt, cantidad: txt, kcal: num, pro: num, cho: num, gra: num,
+      etiquetas: lista(objeto({ etiqueta: txt, cantidad: num })),
+    })),
+    porciones: porcionesFijas(GRUPOS_PORCION),
+    comentario: txt,
+    nombre_sugerido: txt,
   });
+  const { datos, respuesta: r } = await claudeJSON(env, { model: modelo, max_tokens: 6000, esfuerzo: "low", system: BYTE, content: contenido, schema: esquema });
 
-  const datos = resultadoHerramienta(r, "registrar_comida");
   const redondo = (n) => Math.round((Number(n) || 0) * 10) / 10;
-  const items = (datos.items || []).map((i) => ({ ...i, kcal: redondo(i.kcal), pro: redondo(i.pro), cho: redondo(i.cho), gra: redondo(i.gra) }));
+  const items = (datos.items || []).map((i) => ({
+    nombre: i.nombre, cantidad: i.cantidad,
+    kcal: redondo(i.kcal), pro: redondo(i.pro), cho: redondo(i.cho), gra: redondo(i.gra),
+    etiquetas: Object.fromEntries((i.etiquetas || []).filter((e) => e.etiqueta).map((e) => [e.etiqueta, e.cantidad || 1])),
+  }));
   const totales = items.reduce((t, i) => ({ kcal: t.kcal + i.kcal, pro: t.pro + i.pro, cho: t.cho + i.cho, gra: t.gra + i.gra }), { kcal: 0, pro: 0, cho: 0, gra: 0 });
-  return { items, totales, porciones: datos.porciones || {}, comentario: datos.comentario, nombre_sugerido: datos.nombre_sugerido, estimado: true, uso: uso(r, env, modelo) };
+  return { items, totales, porciones: sinCeros(datos.porciones), comentario: datos.comentario, nombre_sugerido: datos.nombre_sugerido, estimado: true, uso: uso(r, env, modelo) };
 }
 
 /* ---------- /pauta ---------- */
@@ -178,52 +198,54 @@ async function leerPauta({ pdfBase64, imagenBase64 }, env) {
     ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: pdfBase64 } }
     : { type: "image", source: { type: "base64", media_type: "image/jpeg", data: imagenBase64 } };
 
-  const r = await claude(env, {
-    model: modelo,
-    max_tokens: 8000,
-    system: "Extraes planes de alimentación de nutricionistas chilenas a JSON, con exactitud. No inventes datos: si algo no aparece, omítelo.",
-    tools: [{
-      name: "guardar_pautas",
-      description: "Devuelve cada pauta (página de plan) encontrada en el documento.",
-      input_schema: {
-        type: "object",
-        properties: {
-          pautas: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                tipo: { type: "string", enum: ["normo", "deficit"] },
-                deficit_pct: { type: "number" },
-                inicio: { type: "string", description: "AAAA-MM-DD" },
-                semanas: { type: "number" },
-                controles: { type: "array", items: { type: "string", description: "AAAA-MM-DD" } },
-                metas: { type: "object", properties: { kcal: { type: "number" }, pro_g: { type: "number" }, cho_g: { type: "number" }, gra_g: { type: "number" } }, required: ["kcal", "pro_g", "cho_g", "gra_g"] },
-                comidas: { type: "object", description: "Por tiempo de comida (desayuno, merienda, almuerzo, once, cena...), las porciones. Claves de porción: frutas, vegetales, almidones, proteinas_baja_grasa, proteinas_media_grasa, lacteos, grasa_t1, grasa_t2.", additionalProperties: PORCIONES },
-                menus_ejemplo: { type: "array", items: { type: "object", properties: { nombre: { type: "string" }, comida_sugerida: { type: "string" }, ingredientes: { type: "array", items: { type: "string" } }, porciones: PORCIONES }, required: ["nombre", "comida_sugerida", "ingredientes"] } },
-                equivalencias: { type: "array", items: { type: "object", properties: { alimento: { type: "string" }, cantidad: { type: "string" }, porciones: PORCIONES } } },
-                metas_habitos: { type: "array", description: "Metas personales. etiqueta en minúsculas (agua, pasos, pescado, huevo_entero, fruta, frutos_secos, bebida, alcohol, ultraprocesado...). frecuencia diaria|semanal; tipo min|max; cuenta veces|dias|unidades.", items: { type: "object", properties: { nombre: { type: "string" }, etiqueta: { type: "string" }, meta: { type: "number" }, unidad: { type: "string" }, frecuencia: { type: "string" }, tipo: { type: "string" }, cuenta: { type: "string" } }, required: ["nombre", "etiqueta", "meta", "frecuencia"] } },
-                recomendaciones: { type: "array", items: { type: "string" }, description: "Recomendaciones clave, cortas" },
-                pendientes: { type: "array", items: { type: "object", properties: { fecha: { type: "string" }, cuando: { type: "string" }, que: { type: "string" } } } },
-              },
-              required: ["tipo", "metas", "comidas"],
-            },
-          },
-        },
-        required: ["pautas"],
-      },
-    }],
-    tool_choice: { type: "tool", name: "guardar_pautas" },
-    messages: [{ role: "user", content: [archivo, { type: "text", text: "Extrae todas las pautas de este documento. Si hay una normocalórica y una de déficit, devuelve ambas. La línea 'dist' trae las metas (kcal, g/kg y gramos de proteína, carbohidratos y grasa)." }] }],
+  const esquema = objeto({
+    pautas: lista(objeto({
+      tipo: { type: "string", enum: ["normo", "deficit"] },
+      deficit_pct: num,
+      inicio: { type: "string", description: "AAAA-MM-DD o vacío" },
+      semanas: num,
+      controles: lista({ type: "string", description: "AAAA-MM-DD" }),
+      metas: objeto({ kcal: num, pro_g: num, cho_g: num, gra_g: num }),
+      comidas: lista(objeto({ comida: { type: "string", description: "desayuno, merienda, almuerzo, once, cena, colacion" }, porciones: porcionesFijas(GRUPOS_PAUTA) })),
+      menus_ejemplo: lista(objeto({ nombre: txt, comida_sugerida: txt, ingredientes: lista(txt), porciones: porcionesFijas(GRUPOS_PORCION) })),
+      equivalencias: lista(objeto({ alimento: txt, cantidad: txt, porciones: porcionesFijas(GRUPOS_PORCION) })),
+      metas_habitos: lista(objeto({
+        nombre: txt, etiqueta: txt, meta: num, unidad: txt,
+        frecuencia: { type: "string", enum: ["diaria", "semanal"] },
+        tipo: { type: "string", enum: ["min", "max"] },
+        cuenta: { type: "string", enum: ["veces", "dias", "unidades"] },
+      })),
+      recomendaciones: lista(txt),
+      pendientes: lista(objeto({ fecha: txt, cuando: txt, que: txt })),
+    })),
   });
 
-  const datos = resultadoHerramienta(r, "guardar_pautas");
+  const { datos, respuesta: r } = await claudeJSON(env, {
+    model: modelo,
+    max_tokens: 20000,
+    esfuerzo: "medium",
+    system: "Extraes planes de alimentación de nutricionistas chilenas a JSON, con exactitud. No inventes datos: si un número no aparece usa 0, si un texto no aparece usa \"\", si una lista no tiene elementos déjala vacía.",
+    content: [archivo, { type: "text", text: "Extrae todas las pautas de este documento. Si hay una normocalórica y una de déficit, devuelve ambas. La línea 'dist' trae las metas (kcal, g/kg y gramos de proteína, carbohidratos y grasa). En metas_habitos, etiqueta va en minúsculas (agua, pasos, pescado, huevo_entero, fruta, frutos_secos, bebida, alcohol, ultraprocesado...)." }],
+    schema: esquema,
+  });
+
   const pautas = (datos.pautas || []).map((p, i) => {
     const id = `pauta-${p.inicio || new Date().toISOString().slice(0, 10)}-${p.tipo}-${i}`;
-    return {
-      ...p, id,
-      menus_ejemplo: (p.menus_ejemplo || []).map((m, j) => ({ ...m, id: `${id}-menu-${j}` })),
+    const pauta = {
+      id, tipo: p.tipo,
+      metas: p.metas,
+      comidas: Object.fromEntries((p.comidas || []).filter((c) => c.comida).map((c) => [c.comida, sinCeros(c.porciones)])),
+      controles: (p.controles || []).filter(Boolean),
+      menus_ejemplo: (p.menus_ejemplo || []).map((m, j) => ({ ...m, porciones: sinCeros(m.porciones), id: `${id}-menu-${j}` })),
+      equivalencias: (p.equivalencias || []).map((e) => ({ ...e, porciones: sinCeros(e.porciones) })),
+      metas_habitos: p.metas_habitos || [],
+      recomendaciones: p.recomendaciones || [],
+      pendientes: (p.pendientes || []).filter((x) => x.que),
     };
+    if (p.tipo === "deficit" && p.deficit_pct) pauta.deficit_pct = p.deficit_pct;
+    if (p.inicio) pauta.inicio = p.inicio;
+    if (p.semanas) pauta.semanas = p.semanas;
+    return pauta;
   });
   return { pautas, uso: uso(r, env, modelo) };
 }
@@ -250,10 +272,11 @@ async function conversar({ mensajes = [], imagenBase64, contextoDia, pauta }, en
 
   const pedido = {
     model: modelo,
-    max_tokens: 1200,
+    max_tokens: 4000,
+    output_config: { effort: "low" },
     system: `${BYTE}
 Respuestas cortas (3 a 6 frases o una lista breve). Usa los datos de su día y su pauta para responder concreto.
-Para alimentos comunes (pan, huevo, palta, frutas, arroz, carnes, lácteos) estima tú los valores, sin buscar en la web. Busca en la web solo productos de marca específicos o cuando ella te lo pida, y di de dónde sacaste el dato.
+Para alimentos comunes (pan, huevo, palta, frutas, arroz, carnes, lácteos) estima tú los valores, sin buscar en la web. Si el alimento está en "tus_alimentos" del contexto, usa esos valores exactos. Busca en la web solo productos de marca específicos o cuando ella te lo pida, y di de dónde sacaste el dato.
 Si te cuenta lo que comió (por ejemplo "hoy de desayuno comí..."), usa la herramienta anotar_comida para que pueda guardarlo con un toque, y en tu texto dile en 1 o 2 frases cómo calza con su pauta.
 Si te pide guardar o ajustar una receta, usa la herramienta proponer_receta con las porciones calculadas.
 Siempre escribe algo de texto en tu respuesta, aunque uses una herramienta.
@@ -347,7 +370,8 @@ async function resumen({ semana, pauta }, env) {
   const modelo = env.MODELO_PRECISO;
   const r = await claude(env, {
     model: modelo,
-    max_tokens: 900,
+    max_tokens: 4000,
+    output_config: { effort: "low" },
     system: BYTE,
     messages: [{
       role: "user",
