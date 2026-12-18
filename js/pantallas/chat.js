@@ -2,7 +2,7 @@
 
 import { estado, guardar, pautaActiva, registrosDe, habitosDe } from "../estado.js";
 import { esc, hoyISO, avisar, nuevoId, fotoABase64, entero } from "../util.js";
-import { totalesDia, comidaSugerida, porcionesRestantes, nombreComida, porcionesTexto } from "../calculos.js";
+import { totalesDia, comidaSugerida, porcionesRestantes, nombreComida, porcionesTexto, normalizarPorciones } from "../calculos.js";
 import { byte } from "../ui.js";
 import { conversar, byteConectado } from "../api.js";
 
@@ -30,7 +30,7 @@ export function render(app, refrescar, params) {
     ${mensajes.length ? "" : `<div class="burbuja burbuja--byte glass">Hola. Pregúntame lo que quieras sobre tu pauta, pídeme ideas para la próxima comida o que busque la tabla nutricional de algo.</div>`}
     ${mensajes.map((m, i) => m.rol === "yo"
       ? `<div class="burbuja burbuja--yo">${m.foto ? "📷 " : ""}${esc(m.texto)}</div>`
-      : `<div class="fila-mensaje">${byte(34, false)}<div class="burbuja burbuja--byte glass">${formato(m.texto)}${m.receta ? `<button class="btn" data-receta="${i}" style="margin-top: 10px; width: 100%; font-size: 17px">${m.recetaGuardada ? "RECETA GUARDADA ✓" : `GUARDAR “${esc(m.receta.nombre)}”`}</button>` : ""}</div></div>`).join("")}
+      : `<div class="fila-mensaje">${byte(34, false)}<div class="burbuja burbuja--byte glass">${formato(m.texto)}${m.comida ? tarjetaComida(m, i) : ""}${m.receta ? `<button class="btn" data-receta="${i}" style="margin-top: 10px; width: 100%; font-size: 17px">${m.recetaGuardada ? "RECETA GUARDADA ✓" : `GUARDAR “${esc(m.receta.nombre)}”`}</button>` : ""}</div></div>`).join("")}
     ${pensando ? `<div class="fila-mensaje">${byte(34, false)}<div class="burbuja burbuja--byte glass"><span class="sys" style="color: var(--holo-cian)">PENSANDO…</span><div class="carga"><div class="carga__barra load"></div></div></div></div>` : ""}
   </section>
 
@@ -62,6 +62,19 @@ export function render(app, refrescar, params) {
     if (!confirm("¿Borrar toda la conversación con Byte?")) return;
     estado.chat = []; guardar(); refrescar();
   });
+  app.querySelectorAll("[data-guardar-comida]").forEach((b) => b.addEventListener("click", () => {
+    const m = estado.chat.slice(-40)[Number(b.dataset.guardarComida)];
+    if (m.comidaGuardada) return;
+    const fecha = hoyISO();
+    const c = m.comida;
+    if (!estado.registros[fecha]) estado.registros[fecha] = [];
+    estado.registros[fecha].push({
+      id: nuevoId(`${fecha}-${c.comida}`), fecha, comida: c.comida, hora: new Date().toTimeString().slice(0, 5),
+      descripcion: c.items.map((x) => x.nombre).join(", "), fuente: "chat",
+      items: c.items, totales: c.totales, porciones: normalizarPorciones(c.porciones), estimado: true,
+    });
+    m.comidaGuardada = true; guardar(); avisar(`Guardado en ${nombreComida(c.comida)}`); refrescar();
+  }));
   app.querySelectorAll("[data-receta]").forEach((b) => b.addEventListener("click", () => {
     const m = estado.chat.slice(-40)[Number(b.dataset.receta)];
     if (m.recetaGuardada) return;
@@ -82,11 +95,25 @@ async function enviar(texto, refrescar) {
     // Solo se mandan los últimos 12 mensajes: más historial = más caro
     const mensajes = estado.chat.slice(-12).map((m) => ({ rol: m.rol, texto: m.texto }));
     const r = await conversar({ mensajes, imagenBase64: imagen, contextoDia: contextoDia() });
-    estado.chat.push({ rol: "byte", texto: r.texto || "", receta: r.receta || null, fecha: new Date().toISOString() });
+    estado.chat.push({ rol: "byte", texto: r.texto || "", receta: r.receta || null, comida: r.comida || null, fecha: new Date().toISOString() });
   } catch (e) {
     estado.chat.push({ rol: "byte", texto: `No pude responder: ${e.message}`, fecha: new Date().toISOString() });
   }
   pensando = false; guardar(); refrescar();
+}
+
+/** Comida que Byte anotó desde el chat, con botón para guardarla. */
+function tarjetaComida(m, i) {
+  const c = m.comida;
+  const pauta = pautaActiva();
+  const destino = pauta?.comidas?.[c.comida] ? c.comida : comidaSugerida(hoyISO(), pauta);
+  c.comida = destino;
+  return `<div class="pila-apretada" style="margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border-faint)">
+    ${c.items.map((x) => `<span class="nota" style="color: var(--text-muted)">${esc(x.nombre)} · ${esc(x.cantidad)} · ${entero(x.kcal)} kcal</span>`).join("")}
+    <span class="sys" style="font-size: 16px; color: var(--holo-cian)">${entero(c.totales.kcal)} KCAL · ${entero(c.totales.pro)}P · ${entero(c.totales.cho)}C · ${entero(c.totales.gra)}G</span>
+    ${porcionesTexto(c.porciones) ? `<span class="nota">${porcionesTexto(c.porciones)}</span>` : ""}
+    <button class="btn ${m.comidaGuardada ? "" : "btn--solid"}" data-guardar-comida="${i}" style="margin-top: 8px; font-size: 17px">${m.comidaGuardada ? "GUARDADO ✓" : `GUARDAR EN ${nombreComida(destino).toUpperCase()}`}</button>
+  </div>`;
 }
 
 /** Lo que Byte necesita saber de hoy para responder bien. */

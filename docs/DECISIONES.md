@@ -123,3 +123,12 @@ navegador no lee códigos (iPhone), se escriben los números.
 **Elegido:** el calendario marca en lila los días con menos del 80% de la meta.
 **Por qué:** la nutricionista advierte que comer muy por debajo también es un problema;
 no debería verse como un "logro".
+
+## D19 · Workspace propio para Byte en la Console
+**Fecha:** 18 dic 2026
+**Contexto:** la organización de la Console tiene un límite mensual alto (1.000 USD).
+**Elegido:** un workspace `byte` con límite mensual propio de 5 USD; la API key de Byte se
+creó dentro de ese workspace.
+**Alternativa:** una organización aparte con otro correo (más separación de facturación).
+**Por qué:** las keys quedan amarradas a su workspace, así que el gasto de Byte nunca puede
+pasar de 5 USD aunque la organización permita más.

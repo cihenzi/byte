@@ -251,13 +251,39 @@ async function conversar({ mensajes = [], imagenBase64, contextoDia, pauta }, en
     max_tokens: 1200,
     system: `${BYTE}
 Respuestas cortas (3 a 6 frases o una lista breve). Usa los datos de su día y su pauta para responder concreto.
-Si te pide la tabla nutricional de un producto o algo que no sabes con certeza, búscalo en la web y di de dónde sacaste el dato.
+Para alimentos comunes (pan, huevo, palta, frutas, arroz, carnes, lácteos) estima tú los valores, sin buscar en la web. Busca en la web solo productos de marca específicos o cuando ella te lo pida, y di de dónde sacaste el dato.
+Si te cuenta lo que comió (por ejemplo "hoy de desayuno comí..."), usa la herramienta anotar_comida para que pueda guardarlo con un toque, y en tu texto dile en 1 o 2 frases cómo calza con su pauta.
 Si te pide guardar o ajustar una receta, usa la herramienta proponer_receta con las porciones calculadas.
+Siempre escribe algo de texto en tu respuesta, aunque uses una herramienta.
 
 Su pauta: ${JSON.stringify(pauta || {})}
 Su día: ${JSON.stringify(contextoDia || {})}`,
     tools: [
       { type: "web_search_20250305", name: "web_search", max_uses: 3, user_location: { type: "approximate", country: "CL", timezone: "America/Santiago" } },
+      {
+        name: "anotar_comida",
+        description: "Cuando ella cuenta lo que comió: separa en alimentos con macros y porciones para que lo guarde con un toque.",
+        input_schema: {
+          type: "object",
+          properties: {
+            comida: { type: "string", description: "desayuno, merienda, almuerzo, once o cena (según lo que diga o la hora)" },
+            items: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  nombre: { type: "string" }, cantidad: { type: "string" },
+                  kcal: { type: "number" }, pro: { type: "number" }, cho: { type: "number" }, gra: { type: "number" },
+                  etiquetas: { type: "object", additionalProperties: { type: "number" } },
+                },
+                required: ["nombre", "cantidad", "kcal", "pro", "cho", "gra"],
+              },
+            },
+            porciones: PORCIONES,
+          },
+          required: ["comida", "items", "porciones"],
+        },
+      },
       {
         name: "proponer_receta",
         description: "Propone guardar una receta en la app. La usuaria confirma con un botón.",
@@ -280,7 +306,7 @@ Su día: ${JSON.stringify(contextoDia || {})}`,
   // La búsqueda web puede necesitar que se continúe la respuesta ("pause_turn")
   let r = await claude(env, pedido);
   let usoTotal = uso(r, env, modelo);
-  for (let i = 0; i < 2 && r.stop_reason === "pause_turn"; i++) {
+  for (let i = 0; i < 4 && r.stop_reason === "pause_turn"; i++) {
     pedido.messages = [...historial, { role: "assistant", content: r.content }];
     r = await claude(env, pedido);
     usoTotal = sumarUso(usoTotal, uso(r, env, modelo));
@@ -288,9 +314,27 @@ Su día: ${JSON.stringify(contextoDia || {})}`,
 
   const texto = r.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
   const receta = r.content.find((b) => b.type === "tool_use" && b.name === "proponer_receta")?.input || null;
+  const anotada = r.content.find((b) => b.type === "tool_use" && b.name === "anotar_comida")?.input || null;
+
+  let comida = null;
+  if (anotada?.items?.length) {
+    const redondo = (n) => Math.round((Number(n) || 0) * 10) / 10;
+    const items = anotada.items.map((i) => ({ ...i, kcal: redondo(i.kcal), pro: redondo(i.pro), cho: redondo(i.cho), gra: redondo(i.gra) }));
+    const totales = items.reduce((t, i) => ({ kcal: t.kcal + i.kcal, pro: t.pro + i.pro, cho: t.cho + i.cho, gra: t.gra + i.gra }), { kcal: 0, pro: 0, cho: 0, gra: 0 });
+    comida = { comida: anotada.comida, items, totales, porciones: anotada.porciones || {} };
+  }
+
+  if (!texto && !receta && !comida) {
+    // Se ve en "npx wrangler tail" para entender qué pasó
+    console.log("Respuesta vacía", r.stop_reason, JSON.stringify(r.content.map((b) => b.type)));
+  }
   return {
-    texto: texto || (receta ? `Te propongo guardar “${receta.nombre}”.` : "No tengo una respuesta para eso."),
+    texto: texto
+      || (comida ? "Lo anoté abajo: revisa y guárdalo." : "")
+      || (receta ? `Te propongo guardar “${receta.nombre}”.` : "")
+      || `No alcancé a armar la respuesta (motivo: ${r.stop_reason}). ¿Me lo repites?`,
     receta,
+    comida,
     uso: usoTotal,
   };
 }

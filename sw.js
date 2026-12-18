@@ -11,7 +11,7 @@
    archivos nuevos y los descarga.
    ========================================================= */
 
-const VERSION = "byte-v1";
+const VERSION = "byte-v2";
 
 // Archivos que forman la app
 const ARCHIVOS = [

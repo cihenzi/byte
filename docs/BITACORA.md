@@ -173,3 +173,77 @@ intermediario simulado (sin llamar a Claude de verdad).
 5. Con Byte conectado: prueba describir una comida, una foto y subir el PDF de la pauta.
 
 **Siguiente:** paso 6, notificaciones push de los recordatorios.
+
+---
+
+## Paso 6 (despliegue) · App e intermediario en internet (18 dic 2026)
+
+**Qué se hizo:** la app quedó publicada en GitHub Pages y el intermediario de Byte en
+Cloudflare. Byte ya responde desde la app.
+
+| Pieza | Dirección |
+|---|---|
+| Repositorio | https://github.com/cihenzi/byte |
+| App | https://cihenzi.github.io/byte/ |
+| Intermediario | https://byte.cihenzi.workers.dev |
+
+### Lo que pasó, en orden
+1. **Herramientas:** Git ya estaba (2.39.1). Node se instaló desde Anaconda Prompt con
+   `conda install -c conda-forge nodejs`.
+2. **GitHub:** `git init` → `git add .` → se revisó con `git status` que `privado/` no
+   aparezca → `git commit` → `git push`.
+   - **Error 1:** *"Invalid username or token. Password authentication is not supported"*.
+     Windows tenía guardada una clave vieja. Solución: crear un token clásico con permiso
+     `repo` y borrar la credencial vieja con `cmdkey /delete:git:https://github.com`.
+   - **Error 2:** *"Repository not found"*. El repositorio `byte` todavía no estaba creado
+     en GitHub. Solución: crearlo vacío en github.com/new y volver a hacer push.
+3. **GitHub Pages:** Settings → Pages → rama `main`, carpeta raíz.
+4. **API de Claude:** se creó un **workspace `byte`** dentro de la organización de la
+   Console, con **límite mensual propio de 5 USD**, y la API key se creó dentro de ese
+   workspace (así el tope le aplica). Ver DECISIONES D19.
+5. **Cloudflare:** en `worker/`: `npm install` → `npx wrangler login` →
+   `npx wrangler secret put ANTHROPIC_API_KEY` (creó el Worker `byte`) →
+   `npx wrangler secret put APP_TOKEN` → `npx wrangler deploy`. Se registró el
+   subdominio `cihenzi.workers.dev`.
+   - **Error 3:** el navegador mostraba `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`. Es normal con
+     un subdominio recién creado: Cloudflare tarda unos minutos en emitir el certificado.
+     Solución: esperar.
+   - Se agregaron `workers_dev = true` y `preview_urls = false` a `wrangler.toml` para
+     quitar los avisos (se aplican en el próximo deploy).
+6. **Prueba:** `/salud` respondió `{"error":"Clave de la app incorrecta"}` (correcto: está
+   vivo y protegido). En la app, Ajustes → Cerebro de Byte → dirección + clave → Probar →
+   "Byte responde ✓".
+   - **Tropiezo:** el botón Probar no se activaba porque una casilla había quedado vacía al
+     guardar. Se volvieron a llenar las dos y funcionó.
+
+### Pendiente
+- Probar Registrar (texto y foto), Chat, Subir pauta PDF y Resumen semanal con Claude real.
+- Instalar en el celular, importar `mis-datos.json` y conectar a Byte allá.
+- Subir a GitHub los cambios de `wrangler.toml` y `docs/`.
+
+---
+
+## Arreglo · Chat respondía "No tengo una respuesta para eso" (18 dic 2026)
+
+**Síntoma:** al contarle a Byte en el chat "hoy de desayuno comí 2 rebanadas de pan
+integral, 2 huevos, media palta y una cucharadita de aceite", respondió con el mensaje de
+respaldo "No tengo una respuesta para eso".
+
+**Causa probable:** Claude devolvió una respuesta sin texto. Lo más posible es que
+intentara buscar en la web los valores de alimentos comunes y la búsqueda quedara a medias
+(`pause_turn`), o que no supiera qué hacer con una comida contada en el chat.
+
+**Cambios:**
+- `worker/src/index.js` (`/chat`):
+  - Instrucción nueva: alimentos comunes se estiman sin buscar en la web; la búsqueda queda
+    para productos de marca o cuando ella lo pida.
+  - Herramienta nueva `anotar_comida`: si en el chat cuenta lo que comió, Byte devuelve los
+    alimentos con macros y porciones.
+  - Hasta 4 reintentos cuando la búsqueda web pide continuar (antes 2).
+  - Si igual queda vacío: mensaje con el motivo y un registro visible con
+    `npx wrangler tail` para diagnosticar.
+- `js/pantallas/chat.js`: si Byte anotó una comida, aparece debajo de su respuesta con los
+  alimentos, totales, porciones y el botón **"Guardar en [comida]"**.
+- `sw.js`: `VERSION` pasa a `byte-v2` para que el teléfono descargue los archivos nuevos.
+
+**Publicar:** `npx wrangler deploy` en `worker/` (intermediario) y `git push` (app).

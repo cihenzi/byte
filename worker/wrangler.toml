@@ -5,6 +5,11 @@ name = "byte"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
+# Publicar en https://byte.cihenzi.workers.dev
+workers_dev = true
+# Sin direcciones de "vista previa" extra: una sola dirección pública
+preview_urls = false
+
 [vars]
 # Dirección desde donde se abre tu app (GitHub Pages). Sin "/" al final.
 # Ejemplo: https://tu-usuario.github.io
