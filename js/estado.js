@@ -22,6 +22,7 @@ function vacio() {
     habitos: {},             // { "2026-12-16": { agua_l, pasos, bebidas, alcohol, peso_kg } }
     recetas: [],
     alimentos: [],           // tu biblioteca: alimentos que ya calculó Byte (se reutilizan)
+    tablaPorciones: null,    // tabla de intercambios de tu nutricionista (privado/tabla-porciones.json)
     medidas: [],             // controles con la nutricionista
     chat: [],                // [{ rol: "yo" | "byte", texto, fecha }]
     resumenes: {},           // { "2026-12-14": "texto del resumen de esa semana" }
@@ -100,6 +101,11 @@ export async function prepararPrimeraVez() {
    - una sola pauta (un objeto con "metas" y "comidas") */
 export function importarDatos(datos) {
   if (!datos || typeof datos !== "object") throw new Error("Archivo vacío o inválido");
+
+  // Tabla de porciones de la nutricionista: sola o dentro de mis-datos.json
+  if (datos.tipo === "tabla_porciones") { estado.tablaPorciones = datos; guardar(); return; }
+  if (datos.tabla_porciones) estado.tablaPorciones = datos.tabla_porciones;
+  if (datos.tablaPorciones) estado.tablaPorciones = datos.tablaPorciones;
 
   if (datos.metas && datos.comidas) {
     quitarEjemplo();

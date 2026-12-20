@@ -65,6 +65,10 @@ export function render(app, refrescar) {
       <input id="meta-gym" class="campo" style="width: 80px; text-align: center" inputmode="numeric" value="${estado.config.ejercicio?.sesiones_semana || 3}">
     </div>
     <div class="fila-interruptor" style="border: 0; padding: 0">
+      <span class="pila-apretada" style="flex: 1"><span class="fuerte">Tabla de porciones</span><span class="nota">${estado.tablaPorciones ? "Cargada: Byte cuenta las porciones con la tabla de tu nutricionista" : "No cargada: importa privado/tabla-porciones.json o mis-datos.json"}</span></span>
+      <span class="sys" style="font-size: 20px; color: ${estado.tablaPorciones ? "var(--holo-cian)" : "var(--pink)"}">${estado.tablaPorciones ? "✓" : "✕"}</span>
+    </div>
+    <div class="fila-interruptor" style="border: 0; padding: 0">
       <span class="pila-apretada" style="flex: 1"><span class="fuerte">Tus alimentos guardados</span><span class="nota">Byte los reutiliza para no recalcular</span></span>
       <span class="sys" style="font-size: 20px">${estado.alimentos.length}</span>
       ${estado.alimentos.length ? `<button class="mini" id="limpiar-alimentos">VACIAR</button>` : ""}

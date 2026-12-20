@@ -59,6 +59,8 @@ function contextoPauta() {
   return {
     tipo: p.tipo, metas: p.metas, comidas: p.comidas,
     equivalencias: p.equivalencias || [], recomendaciones: p.recomendaciones || [],
+    // La tabla de intercambios de la nutricionista: Byte calcula las porciones con ella
+    tabla_porciones: estado.tablaPorciones ? { medidas: estado.tablaPorciones.medidas, reglas: estado.tablaPorciones.reglas, grupos: estado.tablaPorciones.grupos } : null,
   };
 }
 

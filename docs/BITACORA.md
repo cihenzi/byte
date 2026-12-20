@@ -388,3 +388,39 @@ comida, la sesión de gym cuenta en Hoy y en Progreso, sin errores.
 - **Para que el celular pase a esta versión** (la última vez con el sistema antiguo): abrir
   la app con internet, esperar, cerrarla del todo y abrirla; repetir si hace falta. Desde
   esta versión, cada cambio publicado se ve al abrir la app.
+
+---
+
+## Mejora · Byte cuenta porciones con la tabla de la nutricionista (19 dic 2026)
+
+**Problema:** las porciones que calculaba Byte no calzaban, porque usaba criterios generales
+y no la tabla de intercambios de la nutricionista ("Anexo de porciones").
+
+**Qué se hizo:**
+- Se transcribió el anexo (páginas 7–10) a `privado/tabla-porciones.json`: 114 alimentos en
+  10 grupos (lácteos, vegetales, frutas, almidones, proteínas baja/media/alta en grasa,
+  proteínas vegetales, grasas tipo 1 y tipo 2), con la cantidad de 1 porción y los extras,
+  más 13 reglas (crudo vs. cocido, extras de grasa, legumbres = almidón + 1 proteína, los
+  grupos no se intercambian, etc.).
+- La tabla también quedó dentro de `privado/mis-datos.json` (`tabla_porciones`).
+- **Privacidad:** es material de la nutricionista, así que vive en `privado/` (no se publica).
+  La app la guarda en el teléfono al importarla (`estado.tablaPorciones`) y la manda a Byte
+  en cada consulta, dentro del contexto de la pauta.
+- `worker/src/index.js`: en `/comida` y `/chat`, Claude usa la tabla para las porciones:
+  divide lo comido por la porción de la tabla, suma los extras (ej.: 1 huevo = 1 proteína +
+  ½ grasa tipo 1) y suma todas las proteínas en "proteinas". Las equivalencias de la pauta
+  (productos específicos) mandan cuando el producto aparece ahí.
+- `js/estado.js`: importar acepta la tabla sola o dentro de mis-datos.
+- `js/pantallas/ajustes.js`: en "Metas propias" se ve si la tabla está cargada (✓ / ✕).
+- `sw.js` → `byte-v8`.
+
+**Costo:** la tabla suma ~3.000 tokens de entrada por consulta (≈0,03 centavos de USD con
+Haiku).
+
+**Publicar:** `npx wrangler deploy` (worker) + `git push` (app). Luego, en el celular,
+importar `privado/tabla-porciones.json` (o de nuevo `mis-datos.json`).
+
+**Nota:** el anexo trae metas generales de hábitos (agua 2 L, 13.000 pasos, café 1–2 tazas,
+sueño 8 h, fritos ≤1/sem, vacuno 1/sem, legumbres 3/sem, etc.). No se cambiaron las metas de
+la app, que siguen las de la pauta personal (2,5 L, 6.500 pasos). Pendiente decidir cuáles
+agregar.

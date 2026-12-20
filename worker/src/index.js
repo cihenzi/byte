@@ -162,10 +162,13 @@ async function analizarComida({ texto, imagenBase64, comida, restante, pauta, co
 Descripción: ${texto || "(solo foto)"}
 Le quedaba en esta comida según su pauta: ${JSON.stringify(restante || {})}.
 Pauta (metas y equivalencias): ${JSON.stringify({ metas: pauta?.metas, comidas: pauta?.comidas, equivalencias: pauta?.equivalencias })}
+${pauta?.tabla_porciones ? `TABLA DE PORCIONES DE SU NUTRICIONISTA (úsala SIEMPRE para las porciones):
+${JSON.stringify(pauta.tabla_porciones)}
+Cómo usarla: para cada alimento busca su fila (o la más parecida del mismo grupo), divide la cantidad que comió por la cantidad de 1 porción de la tabla (ojo con crudo vs. cocido según las reglas) y suma los extras de la columna "extra" (por ejemplo, el huevo entero es proteína media en grasa: cada huevo = 1 proteína + ½ grasa tipo 1). Todas las proteínas (baja, media, alta, vegetales) se suman en "proteinas". Redondea a 0,5.` : ""}
 Alimentos que ella ya registró antes (sus marcas y porciones habituales): ${JSON.stringify(conocidos.slice(0, 40))}
 Si un alimento coincide con uno de esa lista, usa exactamente su nombre y sus valores (ajusta proporcionalmente si la cantidad es distinta).
 
-Separa la comida en alimentos, estima cantidades si no las dice (usa porciones chilenas típicas), calcula kcal y macros de cada uno, y tradúcelo a porciones de intercambio usando las equivalencias de la pauta cuando existan. En "etiquetas" de cada alimento pon las que correspondan de esta lista (puede quedar vacía): ${etiquetas.join(", ") || "(ninguna)"}; para huevo_entero, cantidad = unidades; para las demás, 1. En "porciones" pon 0 en los grupos que no apliquen. En "comentario" di en 1 o 2 frases cómo calza con lo que le quedaba (si se pasa o le falta algo, dilo sin dramatismo).`,
+Separa la comida en alimentos, estima cantidades si no las dice (usa porciones chilenas típicas), calcula kcal y macros de cada uno, y tradúcelo a porciones de intercambio usando la tabla de porciones de su nutricionista y las equivalencias de la pauta (estas últimas mandan si el producto aparece ahí). En "etiquetas" de cada alimento pon las que correspondan de esta lista (puede quedar vacía): ${etiquetas.join(", ") || "(ninguna)"}; para huevo_entero, cantidad = unidades; para las demás, 1. En "porciones" pon 0 en los grupos que no apliquen. En "comentario" di en 1 o 2 frases cómo calza con lo que le quedaba (si se pasa o le falta algo, dilo sin dramatismo).`,
   });
 
   const esquema = objeto({
@@ -277,6 +280,7 @@ async function conversar({ mensajes = [], imagenBase64, contextoDia, pauta }, en
     system: `${BYTE}
 Respuestas cortas (3 a 6 frases o una lista breve). Usa los datos de su día y su pauta para responder concreto.
 Para alimentos comunes (pan, huevo, palta, frutas, arroz, carnes, lácteos) estima tú los valores, sin buscar en la web. Si el alimento está en "tus_alimentos" del contexto, usa esos valores exactos. Busca en la web solo productos de marca específicos o cuando ella te lo pida, y di de dónde sacaste el dato.
+Para contar porciones usa la tabla_porciones de su pauta (incluye extras: proteína media en grasa suma ½ grasa tipo 1, alta en grasa suma 1 grasa tipo 1, legumbres suman 1 proteína) y respeta que los grupos no se intercambian entre sí.
 Si te cuenta lo que comió (por ejemplo "hoy de desayuno comí..."), usa la herramienta anotar_comida para que pueda guardarlo con un toque, y en tu texto dile en 1 o 2 frases cómo calza con su pauta.
 Si te pide guardar o ajustar una receta, usa la herramienta proponer_receta con las porciones calculadas.
 Siempre escribe algo de texto en tu respuesta, aunque uses una herramienta.
