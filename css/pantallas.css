@@ -189,6 +189,48 @@ select.mini { padding-right: 8px; background: var(--bg-input); }
 .barra-gasto { height: 8px; border: 1px solid var(--pink); }
 .barra-gasto div { height: 100%; background: var(--pink); }
 
+/* ---------- Medidas, recomposición y biofeedback ---------- */
+.semaforo { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid; border-radius: var(--radius-control); font-size: 14px; line-height: 1.4; }
+.semaforo__luz { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.fila-comparacion { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border-faint); font-size: 14px; }
+.fila-comparacion .sys { font-size: 17px; text-align: right; }
+.fila-comparacion--titulo { font-family: var(--font-sistema); font-size: 14px; color: var(--text-faint); }
+.fila-comparacion--titulo span { text-align: right; }
+.fila-slider { display: flex; align-items: center; gap: 10px; }
+.fila-slider__nombre { flex: 1; font-size: 13px; color: var(--text-muted); }
+.fila-slider input[type="range"] { flex: 1; accent-color: var(--pink); }
+.fila-slider .sys { width: 22px; text-align: right; font-size: 18px; }
+.fila-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--text-muted); }
+.fila-check input, .checks-pesaje input { accent-color: var(--pink); }
+.checks-pesaje { display: flex; gap: 10px; font-size: 12px; color: var(--text-muted); }
+.checks-pesaje label { display: flex; gap: 4px; align-items: center; }
+.mini-barras-grupo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mini-barras { height: 36px; display: flex; gap: 2px; align-items: flex-end; border-bottom: 1px solid var(--border-faint); }
+.mini-barras span { flex: 1; min-height: 2px; }
+
+/* ---------- Reporte para la nutricionista ---------- */
+.reporte { padding: 16px; border: 1px solid var(--border-soft); border-radius: var(--radius-card); background: rgba(16, 6, 14, 0.85); display: flex; flex-direction: column; gap: 8px; }
+.reporte h2 { font-family: var(--font-texto); font-weight: 600; font-size: 22px; }
+.reporte h3 { margin: 14px 0 2px; font-size: 15px; font-weight: 600; color: var(--holo-rosa); }
+.reporte__sub { margin: 0; font-size: 13px; color: var(--text-muted); }
+.reporte__nota { margin: 0; font-size: 12px; color: var(--text-faint); }
+.reporte__texto { margin: 0; font-size: 14px; line-height: 1.5; }
+.reporte table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.reporte th, .reporte td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border-faint); vertical-align: top; }
+.reporte th { font-family: var(--font-sistema); font-weight: 400; font-size: 15px; color: var(--text-faint); }
+.solo-imprimir { display: none; }
+
+@media print {
+  body { background: #fff !important; }
+  .fondo, .nav, .toast, .no-imprimir { display: none !important; }
+  .solo-imprimir { display: block !important; }
+  .app { max-width: none; padding: 0; }
+  .reporte { border: 0; background: #fff; color: #111; padding: 0; }
+  .reporte h2, .reporte h3, .reporte td, .reporte th, .reporte p { color: #111 !important; font-family: Arial, sans-serif; }
+  .reporte h3 { border-bottom: 1px solid #999; padding-bottom: 2px; }
+  .reporte th, .reporte td { border-bottom: 1px solid #ccc; }
+}
+
 /* ---------- Aviso breve ---------- */
 .toast {
   position: fixed;

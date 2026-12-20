@@ -141,3 +141,17 @@ pasar de 5 USD aunque la organización permita más.
 herramientas en modo automático (`anotar_comida`, `proponer_receta`, búsqueda web).
 **Consecuencia:** los esquemas usan claves fijas y listas en vez de mapas libres, y el worker
 traduce al formato de la app.
+
+## D21 · Recomposición: leer peso junto con medidas y % grasa
+**Fecha:** 19 dic 2026
+**Contexto:** el objetivo pasó a ser recomposición corporal.
+**Elegido:** la app destaca masa grasa / masa magra (peso × % grasa) y circunferencias,
+con un semáforo entre controles, y suaviza el peso con un promedio móvil de 4 pesajes
+válidos (en ayunas y post baño).
+**No se hizo:** estimar % grasa con fórmulas (ej. método de la Marina de EE.UU.), porque
+daría valores distintos a los de la nutricionista y confundiría. Se usa solo el % que ella mide.
+
+## D22 · Reporte imprimible en vez de .docx
+**Elegido:** pantalla `#reporte` con estilos de impresión: el teléfono la guarda como PDF.
+**Por qué:** generar un Word desde el navegador exigiría una librería grande; el PDF se
+manda igual por WhatsApp o correo, y "Copiar texto" sirve para pegarlo donde sea.

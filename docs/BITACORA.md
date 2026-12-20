@@ -424,3 +424,53 @@ importar `privado/tabla-porciones.json` (o de nuevo `mis-datos.json`).
 sueño 8 h, fritos ≤1/sem, vacuno 1/sem, legumbres 3/sem, etc.). No se cambiaron las metas de
 la app, que siguen las de la pauta personal (2,5 L, 6.500 pasos). Pendiente decidir cuáles
 agregar.
+
+---
+
+## Mejora · Medidas, recomposición, pesaje, biofeedback y reporte para la nutricionista (19 dic 2026)
+
+**Contexto:** el objetivo cambió de "bajar de peso" a **recomposición corporal** (perder
+grasa y ganar músculo). La balanza sola no basta: hay que leer peso + medidas + % grasa.
+Se tomó como base el documento "Control de seguimiento" que pide la nutricionista.
+
+### Qué se agregó
+1. **Pantalla Medidas** (`#control`, `js/pantallas/control.js`): las mismas medidas que pide
+   la nutricionista (peso*, cuello*, brazo relajado*, muñeca*, cintura*, abdominal*,
+   cadera*, y opcionales: % grasa, antebrazo, brazo contraído, muslo, pantorrilla, notas).
+   Cada casilla muestra el valor anterior. Historial de controles.
+2. **Indicadores automáticos** (sin gastar consultas, `js/calculos.js`):
+   - Masa grasa y masa magra en kg = peso × % grasa (si el control no trae peso, se usa el
+     pesaje más cercano, hasta 14 días).
+   - Cintura/talla y cintura/cadera.
+   - Los controles a ≤14 días se unen (ej.: circunferencias del 21/9 + % grasa del 28/9).
+   - **Semáforo de recomposición** comparando los dos últimos controles.
+3. **Análisis de Byte** del control (ruta nueva `/analisis`, tipo "control").
+4. **Pesaje más confiable**: en Hoy, al anotar el peso se marca "Ayunas" y "Post baño". En
+   Progreso, gráfico de tendencia con promedio móvil de 4 pesajes; los que no cumplen las
+   condiciones se ven huecos y no cuentan en el promedio.
+5. **"Cómo te sientes"** semanal en Progreso: energía entrenando, recuperación, hambre,
+   calidad de descanso, energía del día (1–10), horas de sueño y tres preguntas sí/no.
+   Mini gráficos de las últimas 8 semanas.
+6. **Reporte para la nutricionista** (`#reporte`, `js/pantallas/reporte.js`): mismo orden
+   que su documento: metas (calculadas con tus registros), suplementos, balance del mes
+   (lo escribes tú; Byte puede proponer un borrador: `/analisis` tipo "balance"),
+   biofeedback, actividad física, medidas (control anterior vs. actual) y menú de un día
+   promedio (comidas más repetidas de 30 días). Botones **Guardar PDF** (imprimir) y
+   **Copiar texto**. El período parte en el control anterior con al menos 7 días.
+   Si no hay comidas registradas, las metas de alimentos quedan "—" en vez de "Sí/No".
+7. **Perfil** en Ajustes: nombre, nutricionista, talla, peso usual y suplementos.
+
+### Datos
+- `privado/mis-datos.json`: se agregaron `perfil` (165 cm, peso usual 71 kg), `suplementos`
+  y el control del 21/9/2026 (73,9 kg, cuello 34, brazo 32, muñeca 15, cintura 80,
+  abdominal 98, cadera 106).
+- Nuevos campos en el estado: `perfil`, `suplementos`, `biofeedback`, `analisis`,
+  `balances`, `habitos[fecha].pesaje_cond`. Las medidas de la misma fecha ahora se fusionan.
+
+### Verificado
+En el entorno de prueba con datos de ejemplo: Progreso muestra recomposición, tendencia y
+biofeedback; Medidas guarda y compara; análisis y borrador funcionan contra un Byte simulado;
+el reporte se arma sin errores.
+
+**Publicar:** `npx wrangler deploy` + `git push`. En el celular, importar de nuevo
+`mis-datos.json` (trae perfil, suplementos y el control de septiembre).

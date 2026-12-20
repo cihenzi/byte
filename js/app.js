@@ -15,8 +15,10 @@ import * as calendario from "./pantallas/calendario.js";
 import * as recetas from "./pantallas/recetas.js";
 import * as chat from "./pantallas/chat.js";
 import * as ajustes from "./pantallas/ajustes.js";
+import * as control from "./pantallas/control.js";
+import * as reporte from "./pantallas/reporte.js";
 
-const PANTALLAS = { hoy, registrar, progreso, calendario, recetas, chat, ajustes };
+const PANTALLAS = { hoy, registrar, progreso, calendario, recetas, chat, ajustes, control, reporte };
 const app = document.getElementById("app");
 
 /** Lee la dirección: "#registrar?comida=cena" → { nombre: "registrar", params } */

@@ -41,6 +41,7 @@ export default {
       if (ruta === "/pauta") return json(await leerPauta(cuerpo, env), 200, cors);
       if (ruta === "/chat") return json(await conversar(cuerpo, env), 200, cors);
       if (ruta === "/resumen") return json(await resumen(cuerpo, env), 200, cors);
+      if (ruta === "/analisis") return json(await analisis(cuerpo, env), 200, cors);
       return json({ error: "Ruta no encontrada" }, 404, cors);
     } catch (e) {
       return json({ error: e.message || "Error inesperado" }, 500, cors);
@@ -387,6 +388,24 @@ Tono cálido y honesto. Si hubo días muy por debajo de la meta, recuérdale que
 Pauta: ${JSON.stringify({ tipo: pauta?.tipo, metas: pauta?.metas })}
 Semana: ${JSON.stringify(semana)}`,
     }],
+  });
+  const texto = r.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+  return { texto, uso: uso(r, env, modelo) };
+}
+
+/* ---------- /analisis ---------- */
+
+async function analisis({ tipo, datos, pauta }, env) {
+  const modelo = env.MODELO_PRECISO;
+  const instrucciones = tipo === "balance"
+    ? `Escribe un BORRADOR del "Balance del último mes" para que ella se lo mande a su nutricionista, en primera persona (como si lo escribiera ella), máximo 150 palabras, sin títulos. Basado solo en los datos: cumplimiento de metas, actividad física, biofeedback, cambios en medidas. Honesto: menciona lo que no se cumplió sin dramatismo. Ella lo va a revisar y corregir.`
+    : `Analiza su último control de medidas comparado con los anteriores (máximo 130 palabras, párrafos cortos, sin títulos). Su objetivo es recomposición corporal: importa más que baje la masa grasa y las circunferencias de cintura, abdomen y cadera, y que se mantenga o suba la masa magra, que el número de la balanza. Explica qué cambió y qué significa, con números concretos. Si faltan datos (por ejemplo % grasa), dilo. No hagas diagnósticos; si algo preocupa, sugiere conversarlo con su nutricionista.`;
+  const r = await claude(env, {
+    model: modelo,
+    max_tokens: 4000,
+    output_config: { effort: "low" },
+    system: BYTE,
+    messages: [{ role: "user", content: `${instrucciones}\n\nPauta: ${JSON.stringify({ tipo: pauta?.tipo, metas: pauta?.metas })}\nDatos: ${JSON.stringify(datos)}` }],
   });
   const texto = r.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
   return { texto, uso: uso(r, env, modelo) };

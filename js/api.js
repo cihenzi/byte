@@ -89,6 +89,11 @@ export function resumenSemanal(datosSemana) {
   return llamar("/resumen", { semana: datosSemana, pauta: contextoPauta() });
 }
 
+/** Análisis en texto: "control" (medidas) o "balance" (borrador del balance del mes). */
+export function analizar({ tipo, datos }) {
+  return llamar("/analisis", { tipo, datos, pauta: contextoPauta() });
+}
+
 /** Prueba la conexión con el intermediario. */
 export async function probarConexion() {
   const url = estado.config.workerUrl.replace(/\/$/, "") + "/salud";

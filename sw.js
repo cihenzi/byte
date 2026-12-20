@@ -11,7 +11,7 @@
    archivos nuevos y los descarga.
    ========================================================= */
 
-const VERSION = "byte-v8";
+const VERSION = "byte-v9";
 
 // Archivos que forman la app
 const ARCHIVOS = [
@@ -35,6 +35,8 @@ const ARCHIVOS = [
   "./js/pantallas/recetas.js",
   "./js/pantallas/chat.js",
   "./js/pantallas/ajustes.js",
+  "./js/pantallas/control.js",
+  "./js/pantallas/reporte.js",
   "./data/pauta-ejemplo.json",
   "./assets/byte.svg",
   "./assets/espinas-esquina.svg",

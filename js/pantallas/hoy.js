@@ -108,6 +108,10 @@ export function render(app, refrescar) {
         : `<span class="habito__valor">${diasPesaje === 0 ? "Hoy" : "Viernes"} <span class="habito__meta">${diasPesaje === 0 ? "toca pesarte" : `en ${diasPesaje} día${diasPesaje > 1 ? "s" : ""}`}</span></span>`}
       <label class="oculto" for="peso">Peso de hoy en kg</label>
       <input class="mini-input" id="peso" inputmode="decimal" placeholder="Anotar kg" value="">
+      <div class="checks-pesaje">
+        <label><input type="checkbox" id="p-ayunas" ${h.pesaje_cond?.ayunas !== false ? "checked" : ""}> Ayunas</label>
+        <label><input type="checkbox" id="p-bano" ${h.pesaje_cond?.bano !== false ? "checked" : ""}> Post baño</label>
+      </div>
     </div>
     <div class="glass habito habito--ancho">
       <div class="seccion-titulo">
@@ -153,8 +157,17 @@ export function render(app, refrescar) {
   app.querySelector("#peso").addEventListener("change", (e) => {
     const kg = numero(e.target.value);
     if (kg < 25 || kg > 300) return avisar("Ese peso no parece correcto.");
-    h.peso_kg = kg; guardar(); avisar("Pesaje guardado"); refrescar();
+    h.peso_kg = kg;
+    h.pesaje_cond = { ayunas: app.querySelector("#p-ayunas").checked, bano: app.querySelector("#p-bano").checked, hora: new Date().toTimeString().slice(0, 5) };
+    guardar();
+    avisar(h.pesaje_cond.ayunas && h.pesaje_cond.bano ? "Pesaje guardado" : "Guardado, pero no cuenta en la tendencia (no fue en ayunas o post baño)");
+    refrescar();
   });
+  ["#p-ayunas", "#p-bano"].forEach((id) => app.querySelector(id).addEventListener("change", () => {
+    if (!h.peso_kg) return;
+    h.pesaje_cond = { ...(h.pesaje_cond || {}), ayunas: app.querySelector("#p-ayunas").checked, bano: app.querySelector("#p-bano").checked };
+    guardar();
+  }));
   app.querySelector("[data-cerrar-aviso]")?.addEventListener("click", (e) => e.target.closest(".window").remove());
 }
 

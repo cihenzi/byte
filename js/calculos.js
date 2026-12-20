@@ -228,3 +228,189 @@ export function gymSemana(fecha = hoyISO()) {
   for (let i = 0; i < 7; i++) n += estado.habitos[sumarDias(lunes, i)]?.gym || 0;
   return { valor: n, meta: estado.config.ejercicio?.sesiones_semana || 3 };
 }
+
+/* =========================================================
+   Medidas, composición corporal y reporte
+   ========================================================= */
+
+/** Todos los pesajes conocidos: de Hoy (habitos) y de los controles. */
+export function pesajes() {
+  const lista = [];
+  for (const [fecha, h] of Object.entries(estado.habitos)) {
+    if (h.peso_kg) lista.push({ fecha, peso: h.peso_kg, ok: !h.pesaje_cond || (h.pesaje_cond.ayunas && h.pesaje_cond.bano) });
+  }
+  for (const m of estado.medidas) {
+    if (m.peso_kg && !lista.some((x) => x.fecha === m.fecha)) lista.push({ fecha: m.fecha, peso: m.peso_kg, ok: true });
+  }
+  return lista.sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+/** Pesajes con promedio móvil de los últimos 4 (suaviza agua y sal). */
+export function tendenciaPeso() {
+  const lista = pesajes();
+  return lista.map((p, i) => {
+    const ventana = lista.slice(Math.max(0, i - 3), i + 1).filter((x) => x.ok);
+    const media = ventana.length ? ventana.reduce((a, x) => a + x.peso, 0) / ventana.length : p.peso;
+    return { ...p, media };
+  });
+}
+
+/** El peso más cercano a una fecha (hasta 14 días de diferencia). */
+export function pesoCercano(fecha) {
+  let mejor = null, dist = 15;
+  for (const p of pesajes()) {
+    const d = Math.abs(diasEntre(p.fecha, fecha));
+    if (d < dist) { dist = d; mejor = p.peso; }
+  }
+  return mejor;
+}
+
+/** Une los controles cercanos (≤14 días): por ejemplo, tus circunferencias del 21/9
+ *  con el % grasa que midió la nutricionista el 28/9. */
+export function controles() {
+  const ms = [...estado.medidas].sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const out = [];
+  for (const m of ms) {
+    const ult = out[out.length - 1];
+    if (ult && diasEntre(ult.fecha, m.fecha) <= 14) {
+      for (const [k, v] of Object.entries(m)) if (v != null && v !== "" && k !== "fecha") ult[k] = v;
+      ult.fecha = m.fecha;
+    } else out.push({ ...m });
+  }
+  return out.map(completarControl);
+}
+
+function completarControl(c) {
+  const peso = c.peso_kg || pesoCercano(c.fecha);
+  const talla = estado.perfil?.talla_cm;
+  const r = { ...c, peso };
+  if (peso && c.pct_grasa) {
+    r.masa_grasa = (peso * c.pct_grasa) / 100;
+    r.masa_magra = peso - r.masa_grasa;
+  }
+  if (talla && c.cintura_cm) r.cintura_talla = c.cintura_cm / talla;
+  if (c.cintura_cm && c.cadera) r.cintura_cadera = c.cintura_cm / c.cadera;
+  if (c.brazo_contraido && c.brazo_relajado) r.brazo_dif = c.brazo_contraido - c.brazo_relajado;
+  return r;
+}
+
+export const CAMPOS_MEDIDA = [
+  ["peso_kg", "Peso", "kg", true],
+  ["pct_grasa", "% grasa", "%", false],
+  ["cuello", "Cuello", "cm", true],
+  ["antebrazo", "Antebrazo", "cm", false],
+  ["brazo_relajado", "Brazo relajado", "cm", true],
+  ["brazo_contraido", "Brazo contraído", "cm", false],
+  ["muneca", "Muñeca", "cm", true],
+  ["cintura_cm", "Cintura", "cm", true],
+  ["abdominal", "Abdominal", "cm", true],
+  ["cadera", "Cadera", "cm", true],
+  ["muslo", "Muslo", "cm", false],
+  ["pantorrilla", "Pantorrilla", "cm", false],
+];
+
+/** Compara los dos últimos controles y da una lectura de recomposición. */
+export function lecturaRecomposicion() {
+  const cs = controles();
+  if (cs.length < 2) return null;
+  const a = cs[cs.length - 1], b = cs[cs.length - 2];
+  const d = (k) => (a[k] != null && b[k] != null ? a[k] - b[k] : null);
+  const delta = {
+    peso: d("peso"), masa_grasa: d("masa_grasa"), masa_magra: d("masa_magra"),
+    cintura: d("cintura_cm"), abdominal: d("abdominal"), cadera: d("cadera"),
+    brazo: d("brazo_relajado") ?? d("brazo_contraido"),
+  };
+  const medidasBajan = [delta.cintura, delta.abdominal, delta.cadera].filter((x) => x != null);
+  const bajaron = medidasBajan.filter((x) => x <= -0.5).length;
+  const subieron = medidasBajan.filter((x) => x >= 0.5).length;
+  let estadoTxt, color;
+  if (delta.masa_grasa != null && delta.masa_magra != null && delta.masa_grasa < 0 && delta.masa_magra > 0) {
+    estadoTxt = "Recomposición: bajó la masa grasa y subió la masa magra."; color = "ok";
+  } else if (bajaron >= 2 && (delta.peso == null || Math.abs(delta.peso) < 1)) {
+    estadoTxt = "Recomposición probable: el peso casi no cambió, pero bajaron tus medidas."; color = "ok";
+  } else if (bajaron >= 2) {
+    estadoTxt = "Vas bajando medidas."; color = "ok";
+  } else if (subieron >= 2) {
+    estadoTxt = "Las medidas subieron respecto al control anterior. Revísalo con tu nutricionista."; color = "alerta";
+  } else {
+    estadoTxt = "Cambios pequeños entre controles: sigue midiendo para ver la tendencia."; color = "neutro";
+  }
+  return { actual: a, anterior: b, delta, texto: estadoTxt, color };
+}
+
+/** Período del reporte: desde el último control (o 30 días) hasta hoy. */
+export function periodoReporte(hoy = hoyISO()) {
+  // Desde el control anterior que tenga al menos 7 días (si acabas de medirte, se usa el previo)
+  const cs = controles().filter((c) => diasEntre(c.fecha, hoy) >= 7);
+  const ultimo = cs[cs.length - 1]?.fecha;
+  const desde = ultimo && diasEntre(ultimo, hoy) <= 60 ? ultimo : sumarDias(hoy, -30);
+  return { desde, hasta: hoy };
+}
+
+/** Resumen de hábitos y metas en un período (para el reporte). */
+export function resumenPeriodo(desde, hasta, pauta = pautaActiva()) {
+  const dias = [];
+  for (let d = desde; d <= hasta; d = sumarDias(d, 1)) dias.push(d);
+  const conHab = dias.map((d) => estado.habitos[d]).filter(Boolean);
+  const prom = (k) => { const v = conHab.map((h) => h[k]).filter((x) => x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const semanas = Math.max(1, dias.length / 7);
+  const gymTotal = conHab.reduce((a, h) => a + (h.gym || 0), 0);
+  const diasConRegistro = dias.filter((d) => registrosDe(d).length).length;
+
+  const metas = (pauta?.metas_habitos || []).map((m) => {
+    if (m.frecuencia === "diaria") {
+      const clave = m.etiqueta === "agua" ? "agua_l" : m.etiqueta === "pasos" ? "pasos" : null;
+      const valor = clave ? prom(clave) : null;
+      return { ...m, valor, cumplida: valor == null ? null : valor >= m.meta * 0.95, detalle: valor == null ? "Sin datos" : `Promedio: ${Math.round(valor * 10) / 10} ${m.unidad || ""}` };
+    }
+    let n = 0; const diasCon = new Set();
+    for (const d of dias) {
+      for (const r of registrosDe(d)) for (const it of r.items || []) {
+        const v = it.etiquetas?.[m.etiqueta];
+        if (v) { diasCon.add(d); n += m.cuenta === "unidades" ? Number(v) || 1 : 1; }
+      }
+      const h = estado.habitos[d];
+      if (h && m.etiqueta === "bebida") n += h.bebidas || 0;
+      if (h && m.etiqueta === "alcohol") n += h.alcohol || 0;
+    }
+    const total = m.cuenta === "dias" ? diasCon.size : n;
+    const porSemana = total / semanas;
+    if (!diasConRegistro) return { ...m, valor: null, cumplida: null, detalle: "Sin comidas registradas" };
+    const cumplida = m.tipo === "max" ? porSemana <= m.meta : porSemana >= m.meta * 0.9;
+    return { ...m, valor: porSemana, cumplida, detalle: `${Math.round(porSemana * 10) / 10} por semana${diasConRegistro < dias.length * 0.7 ? ` (registraste ${diasConRegistro} de ${dias.length} días)` : ""}` };
+  });
+  const gymMeta = estado.config.ejercicio?.sesiones_semana || 3;
+  metas.unshift({ nombre: `Gimnasio: ${gymMeta} sesiones por semana`, valor: gymTotal / semanas, cumplida: gymTotal / semanas >= gymMeta * 0.9, detalle: `${Math.round((gymTotal / semanas) * 10) / 10} por semana` });
+
+  const regs = dias.flatMap((d) => registrosDe(d));
+  const diasRegistrados = new Set(regs.map((r) => r.fecha)).size;
+  const kcalProm = diasRegistrados ? regs.reduce((a, r) => a + (r.totales?.kcal || 0), 0) / diasRegistrados : null;
+
+  return {
+    dias: dias.length, diasRegistrados, kcalProm,
+    pasosProm: prom("pasos"), aguaProm: prom("agua_l"),
+    gymPorSemana: gymTotal / semanas, metas,
+    adherencia: (() => { let ok = 0, con = 0; for (const d of dias) { const e = estadoDia(d, pauta); if (e !== "sin") { con++; if (e === "ok") ok++; } } return con ? Math.round((ok / con) * 100) : null; })(),
+  };
+}
+
+/** Biofeedback promedio de las semanas del período. */
+export function biofeedbackPeriodo(desde, hasta) {
+  const semanas = Object.entries(estado.biofeedback).filter(([l]) => l >= lunesDe(desde) && l <= hasta).map(([, v]) => v);
+  if (!semanas.length) return null;
+  const claves = ["energia_entreno", "recuperacion", "hambre", "sueno_horas", "sueno_calidad", "energia_dia"];
+  const out = { semanas: semanas.length };
+  for (const k of claves) { const v = semanas.map((s) => s[k]).filter((x) => x != null); out[k] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
+  for (const k of ["fatiga", "ansiedad", "cansancio"]) out[k] = semanas.some((s) => s[k]);
+  return out;
+}
+
+/** Menú de un día promedio: la comida más repetida de cada tiempo en el período. */
+export function menuPromedio(hasta = hoyISO(), dias = 30, pauta = pautaActiva()) {
+  return Object.keys(pauta?.comidas || {}).map((c) => {
+    const frec = comidasFrecuentes(c, hasta, dias)[0];
+    let r = frec?.registro;
+    if (!r) for (let i = 0; i < dias && !r; i++) r = registrosDe(sumarDias(hasta, -i)).filter((x) => x.comida === c).pop();
+    return { comida: c, items: r ? r.items.map((it) => `${it.nombre} (${it.cantidad})`) : [] };
+  });
+}

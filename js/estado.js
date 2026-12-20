@@ -23,7 +23,12 @@ function vacio() {
     recetas: [],
     alimentos: [],           // tu biblioteca: alimentos que ya calculó Byte (se reutilizan)
     tablaPorciones: null,    // tabla de intercambios de tu nutricionista (privado/tabla-porciones.json)
-    medidas: [],             // controles con la nutricionista
+    medidas: [],             // controles de medidas (circunferencias, peso, % grasa)
+    perfil: { nombre: "", talla_cm: null, peso_usual: null, nutricionista: "" },
+    suplementos: [],         // [{ nombre, comida, cantidad }]
+    biofeedback: {},         // { "lunes ISO": { energia_entreno, recuperacion, hambre, sueno_horas, sueno_calidad, energia_dia } }
+    analisis: {},            // { "fecha del control": "texto de Byte" }
+    balances: {},            // { "fecha del reporte": "balance del mes escrito por ti" }
     chat: [],                // [{ rol: "yo" | "byte", texto, fecha }]
     resumenes: {},           // { "2026-12-14": "texto del resumen de esa semana" }
     gasto: {},               // { "2026-12": usd_estimados }
@@ -46,7 +51,7 @@ function cargar() {
     if (guardado && guardado.version === 1) {
       // Mezcla con la forma vacía por si en una versión nueva se agregan campos
       const base = vacio();
-      return { ...base, ...guardado, config: { ...base.config, ...guardado.config,
+      return { ...base, ...guardado, perfil: { ...base.perfil, ...(guardado.perfil || {}) }, config: { ...base.config, ...guardado.config,
         recordatorios: { ...base.config.recordatorios, ...(guardado.config?.recordatorios || {}) } } };
     }
   } catch (e) {
@@ -119,8 +124,12 @@ export function importarDatos(datos) {
     if (datos.pautaActiva && estado.pautas.some((p) => p.id === datos.pautaActiva)) estado.pautaActiva = datos.pautaActiva;
     else if (reales.length) estado.pautaActiva = [...reales].sort((a, b) => (b.inicio || "").localeCompare(a.inicio || ""))[0].id;
     for (const m of datos.medidas || []) {
-      if (!estado.medidas.some((x) => x.fecha === m.fecha)) estado.medidas.push(m);
+      const ya = estado.medidas.find((x) => x.fecha === m.fecha);
+      if (ya) Object.assign(ya, m); else estado.medidas.push({ ...m });
     }
+    if (datos.perfil) estado.perfil = { ...estado.perfil, ...datos.perfil };
+    if (datos.suplementos?.length) estado.suplementos = datos.suplementos;
+    if (datos.biofeedback) Object.assign(estado.biofeedback, datos.biofeedback);
     estado.medidas.sort((a, b) => a.fecha.localeCompare(b.fecha));
     for (const r of datos.recetas || []) {
       if (reales.length && String(r.id).startsWith("ej-")) continue;
@@ -216,4 +225,12 @@ export function completarBiblioteca() {
   const fechas = Object.keys(estado.registros).sort();
   for (const f of fechas) for (const r of estado.registros[f]) aprenderAlimentos(r.items || []);
   if (estado.alimentos.length) guardar();
+}
+
+/** Guarda (o reemplaza) un control de medidas. */
+export function guardarMedida(m) {
+  const ya = estado.medidas.find((x) => x.fecha === m.fecha);
+  if (ya) Object.assign(ya, m); else estado.medidas.push(m);
+  estado.medidas.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  guardar();
 }

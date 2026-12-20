@@ -2,11 +2,20 @@
 
 import { estado, guardar, pautaActiva, registrosDe } from "../estado.js";
 import { hoyISO, esc, entero, decimal, diaMes, lunesDe, sumarDias, avisar, nuevoId, numero, deISO } from "../util.js";
-import { avancePlan, proximoControl, adherencia, metasSemanaConGym, totalesDia, estadoDia } from "../calculos.js";
+import { avancePlan, proximoControl, adherencia, metasSemanaConGym, totalesDia, estadoDia, controles, lecturaRecomposicion, tendenciaPeso } from "../calculos.js";
 import { cabecera, ventana, byte, vacioByte } from "../ui.js";
 import { resumenSemanal, byteConectado } from "../api.js";
 
 let generando = false;
+let editandoBio = false;
+
+const PREGUNTAS_BIO = [
+  ["energia_entreno", "Energía en los entrenamientos"],
+  ["recuperacion", "Recuperación muscular"],
+  ["hambre", "Hambre entre comidas"],
+  ["sueno_calidad", "Calidad del descanso"],
+  ["energia_dia", "Energía durante el día"],
+];
 
 export function render(app, refrescar) {
   const pauta = pautaActiva();
@@ -19,8 +28,13 @@ export function render(app, refrescar) {
   const metas = metasSemanaConGym(hoy, pauta);
   const lunes = lunesDe(hoy);
   const resumen = estado.resumenes[lunes];
-  const pesos = Object.entries(estado.habitos).filter(([, h]) => h.peso_kg).map(([f, h]) => ({ fecha: f, valor: h.peso_kg })).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const tendencia = tendenciaPeso();
+  const pesos = tendencia.map((p) => ({ fecha: p.fecha, valor: p.peso }));
   const ultimoPeso = pesos[pesos.length - 1];
+  const cs = controles();
+  const lectura = lecturaRecomposicion();
+  const ultimoControl = cs[cs.length - 1];
+  const bio = estado.biofeedback[lunes];
 
   app.innerHTML = `
   ${cabecera("SYSTEM.STATS", "Progreso")}
@@ -37,33 +51,55 @@ export function render(app, refrescar) {
 
   <section class="glass pila">
     <div class="seccion-titulo">
-      <span class="sys" style="color: var(--holo-cian)">% GRASA · CONTROLES</span>
-      <span class="sys" style="color: var(--text-muted)">${estado.medidas.length ? `CINTURA ${decimal(estado.medidas[estado.medidas.length - 1].cintura_cm)} CM` : ""}</span>
+      <span class="sys" style="color: var(--holo-cian)">RECOMPOSICIÓN</span>
+      <a class="sys" href="#control" style="text-decoration: none">+ CONTROL &gt;</a>
     </div>
-    ${grafico(estado.medidas.filter((m) => m.pct_grasa), "pct_grasa")}
-    ${estado.medidas.length >= 2 ? `<span class="nota">${comparacion(estado.medidas)}</span>` : `<span class="nota">Agrega tus controles abajo para ver la curva.</span>`}
-    <details class="detalles">
-      <summary class="link-sys">+ AGREGAR CONTROL</summary>
-      <div class="grilla-3" style="margin-top: 10px">
-        <div><label class="etiqueta" for="c-fecha">Fecha</label><input id="c-fecha" class="campo" type="date" value="${hoy}"></div>
-        <div><label class="etiqueta" for="c-grasa">% grasa</label><input id="c-grasa" class="campo" inputmode="decimal"></div>
-        <div><label class="etiqueta" for="c-cintura">Cintura cm</label><input id="c-cintura" class="campo" inputmode="decimal"></div>
-      </div>
-      <button class="btn" id="agregar-control" style="margin-top: 10px; width: 100%">GUARDAR CONTROL</button>
-    </details>
+    ${lectura ? `<div class="semaforo" style="border-color: ${COLOR_SEM[lectura.color]}"><span class="semaforo__luz" style="background: ${COLOR_SEM[lectura.color]}"></span><span>${esc(lectura.texto)}</span></div>
+    <div class="grilla-3">
+      ${dato("Peso", lectura.actual.peso, lectura.delta.peso, "kg")}
+      ${dato("Masa grasa", lectura.actual.masa_grasa, lectura.delta.masa_grasa, "kg")}
+      ${dato("Masa magra", lectura.actual.masa_magra, lectura.delta.masa_magra, "kg", false)}
+      ${dato("Cintura", lectura.actual.cintura_cm, lectura.delta.cintura, "cm")}
+      ${dato("Abdominal", lectura.actual.abdominal, lectura.delta.abdominal, "cm")}
+      ${dato("Cadera", lectura.actual.cadera, lectura.delta.cadera, "cm")}
+    </div>` : `<span class="nota">Con dos controles de medidas, aquí verás si estás bajando grasa y ganando músculo.</span>`}
+    ${ultimoControl ? `<div class="seccion-titulo nota"><span>Cintura/talla: <b style="color: var(--text); font-weight: 500">${ultimoControl.cintura_talla ? (Math.round(ultimoControl.cintura_talla * 100) / 100).toString().replace(".", ",") : "—"}</b></span><span>Cintura/cadera: <b style="color: var(--text); font-weight: 500">${ultimoControl.cintura_cadera ? (Math.round(ultimoControl.cintura_cadera * 100) / 100).toString().replace(".", ",") : "—"}</b></span></div>` : ""}
+    ${(() => { const c = cs.filter((x) => x.pct_grasa); return c.length >= 2 ? `<span class="sys" style="font-size: 15px; color: var(--text-faint)">% GRASA EN TUS CONTROLES</span>${grafico(c, "pct_grasa")}` : ""; })()}
+    <a class="btn btn-link" href="#control">VER Y ANOTAR MEDIDAS</a>
+  </section>
+
+  <section class="glass pila">
+    <div class="seccion-titulo">
+      <span class="sys" style="color: var(--pink-soft)">PESO · TENDENCIA</span>
+      <span class="sys" style="color: var(--text-muted)">${ultimoPeso ? `${decimal(ultimoPeso.valor)} KG` : ""}</span>
+    </div>
+    ${tendencia.length >= 2 ? graficoPeso(tendencia) : `<span class="nota">Anota tu peso los viernes en Hoy. Con varios pesajes verás la tendencia.</span>`}
+    ${tendencia.length >= 2 ? `<span class="nota">La línea rosada es el promedio de tus últimos 4 pesajes: muestra la tendencia real, sin los cambios del día a día por agua o sal. Los puntos huecos no fueron en ayunas o después del baño, y no cuentan en el promedio.</span>` : ""}
   </section>
 
   <section class="grilla-2">
-    <div class="glass habito">
-      <span class="sys" style="color: var(--pink-soft)">PESO</span>
-      <span class="habito__valor">${ultimoPeso ? `${decimal(ultimoPeso.valor)} kg` : "—"}</span>
-      <span class="nota">${ultimoPeso ? `Último: ${diaMes(ultimoPeso.fecha)}${pesos.length > 1 ? ` · ${signo(ultimoPeso.valor - pesos[pesos.length - 2].valor)} kg` : ""}` : "Anótalo en Hoy el viernes"}</span>
-    </div>
     <div class="glass habito">
       <span class="sys" style="color: var(--holo-cian)">ADHERENCIA</span>
       <span class="habito__valor">${adh == null ? "—" : `${adh}%`}</span>
       <span class="nota">Días dentro de tu pauta (7 días)</span>
     </div>
+    <a class="glass habito" href="#reporte" style="text-decoration: none; color: inherit">
+      <span class="sys" style="color: var(--holo-lila)">REPORTE.DOC</span>
+      <span class="habito__valor" style="font-size: 15px">Para tu nutricionista</span>
+      <span class="nota">Metas, medidas, menú y balance &gt;</span>
+    </a>
+  </section>
+
+  <section class="glass pila">
+    <div class="seccion-titulo">
+      <span class="sys" style="color: var(--holo-lila)">CÓMO TE SIENTES · SEM ${diaMes(lunes)}</span>
+      ${bio && !editandoBio ? `<button class="link-sys" id="editar-bio" style="padding: 0">EDITAR</button>` : ""}
+    </div>
+    ${bio && !editandoBio ? `<div class="grilla-3">
+      ${PREGUNTAS_BIO.map(([k, n]) => `<div><span class="etiqueta">${n}</span><span class="sys grande">${bio[k] ?? "—"}/10</span></div>`).join("")}
+      <div><span class="etiqueta">Horas de sueño</span><span class="sys grande">${bio.sueno_horas ?? "—"} h</span></div>
+    </div>
+    ${historialBio()}` : formularioBio(bio)}
   </section>
 
   ${metas.length ? `<section class="glass pila">
@@ -83,15 +119,17 @@ export function render(app, refrescar) {
   </div>`)}
   `;
 
-  app.querySelector("#agregar-control")?.addEventListener("click", () => {
-    const fecha = app.querySelector("#c-fecha").value;
-    const pct = numero(app.querySelector("#c-grasa").value);
-    const cin = numero(app.querySelector("#c-cintura").value);
-    if (!fecha || (!pct && !cin)) return avisar("Completa la fecha y al menos un valor.");
-    estado.medidas = estado.medidas.filter((m) => m.fecha !== fecha);
-    estado.medidas.push({ fecha, pct_grasa: pct || null, cintura_cm: cin || null });
-    estado.medidas.sort((a, b) => a.fecha.localeCompare(b.fecha));
-    guardar(); avisar("Control guardado"); refrescar();
+  app.querySelector("#editar-bio")?.addEventListener("click", () => { editandoBio = true; refrescar(); });
+  app.querySelectorAll("[data-bio]").forEach((r) => r.addEventListener("input", () => {
+    app.querySelector(`#v-${r.dataset.bio}`).textContent = r.value;
+  }));
+  app.querySelector("#guardar-bio")?.addEventListener("click", () => {
+    const v = { fecha: hoy };
+    app.querySelectorAll("[data-bio]").forEach((r) => (v[r.dataset.bio] = Number(r.value)));
+    v.sueno_horas = numero(app.querySelector("#bio-sueno").value) || null;
+    for (const k of ["fatiga", "ansiedad", "cansancio"]) v[k] = app.querySelector(`#bio-${k}`).checked;
+    estado.biofeedback[lunes] = v;
+    editandoBio = false; guardar(); avisar("Guardado"); refrescar();
   });
 
   app.querySelector("#resumen").addEventListener("click", async () => {
@@ -108,6 +146,57 @@ export function render(app, refrescar) {
     } catch (e) { avisar(e.message); }
     generando = false; refrescar();
   });
+}
+
+const COLOR_SEM = { ok: "var(--holo-cian)", alerta: "var(--pink)", neutro: "var(--holo-lila)" };
+
+function dato(nombre, valor, delta, unidad, menosEsMejor = true) {
+  const color = delta == null || Math.abs(delta) < 0.05 ? "var(--text-faint)" : (delta < 0) === menosEsMejor ? "var(--holo-cian)" : "var(--pink)";
+  return `<div><span class="etiqueta">${nombre}</span><span class="sys grande">${valor != null ? decimal(valor) : "—"}</span><span class="sys" style="font-size: 14px; color: ${color}">${delta != null ? `${delta > 0 ? "+" : ""}${decimal(delta)} ${unidad}` : ""}</span></div>`;
+}
+
+function formularioBio(bio = {}) {
+  return `<span class="nota">Las mismas preguntas del control de tu nutricionista. Un minuto, una vez por semana.</span>
+    ${PREGUNTAS_BIO.map(([k, n]) => `<div class="fila-slider">
+      <label for="bio-${k}" class="fila-slider__nombre">${n}</label>
+      <input id="bio-${k}" type="range" min="1" max="10" step="1" value="${bio?.[k] ?? 7}" data-bio="${k}">
+      <span class="sys" id="v-${k}">${bio?.[k] ?? 7}</span>
+    </div>`).join("")}
+    <div class="fila-slider"><label for="bio-sueno" class="fila-slider__nombre">Horas de sueño promedio</label><input id="bio-sueno" class="campo" inputmode="decimal" style="width: 80px" value="${bio?.sueno_horas ?? ""}"></div>
+    <label class="fila-check"><input type="checkbox" id="bio-fatiga" ${bio?.fatiga ? "checked" : ""}> Me sentí sin fuerzas o con fatiga excesiva entrenando</label>
+    <label class="fila-check"><input type="checkbox" id="bio-ansiedad" ${bio?.ansiedad ? "checked" : ""}> Tuve momentos de ansiedad por comer</label>
+    <label class="fila-check"><input type="checkbox" id="bio-cansancio" ${bio?.cansancio ? "checked" : ""}> Tuve momentos de mucho cansancio o falta de concentración</label>
+    <button class="btn" id="guardar-bio">GUARDAR SEMANA</button>`;
+}
+
+function historialBio() {
+  const semanas = Object.entries(estado.biofeedback).sort(([a], [b]) => a.localeCompare(b)).slice(-8);
+  if (semanas.length < 2) return "";
+  const barras = (k, color) => semanas.map(([, v]) => `<span title="${v[k] ?? ""}" style="height: ${((v[k] || 0) / 10) * 100}%; background: ${color}"></span>`).join("");
+  return `<div class="mini-barras-grupo">
+    <div><span class="etiqueta">Energía entrenando</span><div class="mini-barras">${barras("energia_entreno", "var(--holo-cian)")}</div></div>
+    <div><span class="etiqueta">Calidad de sueño</span><div class="mini-barras">${barras("sueno_calidad", "var(--holo-lila)")}</div></div>
+    <div><span class="etiqueta">Hambre</span><div class="mini-barras">${barras("hambre", "var(--pink)")}</div></div>
+  </div>`;
+}
+
+/** Peso: puntos de cada pesaje y línea del promedio móvil. */
+function graficoPeso(t) {
+  const W = 318, H = 150, x0 = 34, x1 = 306, y0 = 16, y1 = 110;
+  const vals = t.flatMap((p) => [p.peso, p.media]);
+  const min = Math.floor(Math.min(...vals) - 0.5), max = Math.ceil(Math.max(...vals) + 0.5);
+  const x = (i) => x0 + (t.length === 1 ? 0 : (i * (x1 - x0)) / (t.length - 1));
+  const y = (v) => y0 + ((max - v) * (y1 - y0)) / (max - min || 1);
+  const media = t.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.media).toFixed(1)}`).join(" ");
+  const fmt = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short" });
+  const etiquetas = [0, Math.floor((t.length - 1) / 2), t.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+  return `<svg class="grafico" role="img" aria-label="Tendencia de peso" viewBox="0 0 ${W} ${H}">
+    <g stroke="rgba(255,255,255,0.08)"><path d="M${x0} ${y0} H${x1} M${x0} ${y1} H${x1}"/></g>
+    <g font-family="VT323, monospace" font-size="15" fill="#C9A8BE"><text x="0" y="${y0 + 4}">${max}</text><text x="0" y="${y1 + 4}">${min}</text></g>
+    <path d="${media}" fill="none" stroke="#FF3FA4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    ${t.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.peso).toFixed(1)}" r="3.5" fill="${p.ok ? "#7FD8FF" : "#050307"}" stroke="#7FD8FF" stroke-width="1.5"/>`).join("")}
+    <g font-family="VT323, monospace" font-size="14" fill="#E3C9D9" text-anchor="middle">${etiquetas.map((i) => `<text x="${x(i).toFixed(1)}" y="136">${fmt.format(deISO(t[i].fecha)).replace(/\./g, "").toUpperCase()}</text>`).join("")}</g>
+  </svg>`;
 }
 
 /** Gráfico de línea simple en SVG, calculado con los datos. */

@@ -59,6 +59,20 @@ export function render(app, refrescar) {
   </section>
 
   <section class="glass pila">
+    <h2 class="chrome">Tu perfil</h2>
+    <span class="nota">Se usa en el reporte para tu nutricionista y para calcular índices.</span>
+    <div class="grilla-2">
+      <div><label class="etiqueta" for="p-nombre">Nombre</label><input id="p-nombre" class="campo" value="${esc(estado.perfil?.nombre || "")}"></div>
+      <div><label class="etiqueta" for="p-nutri">Nutricionista</label><input id="p-nutri" class="campo" value="${esc(estado.perfil?.nutricionista || "")}"></div>
+      <div><label class="etiqueta" for="p-talla">Talla (cm)</label><input id="p-talla" class="campo" inputmode="decimal" value="${estado.perfil?.talla_cm ?? ""}"></div>
+      <div><label class="etiqueta" for="p-usual">Peso usual (kg)</label><input id="p-usual" class="campo" inputmode="decimal" value="${estado.perfil?.peso_usual ?? ""}"></div>
+    </div>
+    <label class="etiqueta" for="p-supl">Suplementos (uno por línea: nombre | comida | cantidad)</label>
+    <textarea id="p-supl" rows="4" placeholder="Creatina | Cena | 1 scoop">${esc(estado.suplementos.map((x) => `${x.nombre} | ${x.comida} | ${x.cantidad}`).join("\n"))}</textarea>
+    <button class="btn" id="guardar-perfil">GUARDAR PERFIL</button>
+  </section>
+
+  <section class="glass pila">
     <h2 class="chrome">Metas propias</h2>
     <div class="fila-interruptor" style="border: 0; padding: 0">
       <label class="pila-apretada" for="meta-gym" style="flex: 1"><span class="fuerte">Gimnasio</span><span class="nota">Sesiones por semana (tu pauta dice 3 veces o 150 min)</span></label>
@@ -135,6 +149,12 @@ export function render(app, refrescar) {
     catch (err) { avisar(`No conecta: ${err.message}`); }
   });
 
+  app.querySelector("#guardar-perfil").addEventListener("click", () => {
+    const n = (id) => { const v = parseFloat(app.querySelector(id).value.replace(",", ".")); return Number.isFinite(v) ? v : null; };
+    estado.perfil = { ...estado.perfil, nombre: app.querySelector("#p-nombre").value.trim(), nutricionista: app.querySelector("#p-nutri").value.trim(), talla_cm: n("#p-talla"), peso_usual: n("#p-usual") };
+    estado.suplementos = app.querySelector("#p-supl").value.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((p) => p[0]).map(([nombre, comida = "", cantidad = ""]) => ({ nombre, comida, cantidad }));
+    guardar(); avisar("Perfil guardado"); refrescar();
+  });
   app.querySelector("#meta-gym").addEventListener("change", (e) => {
     const n = Math.max(1, Math.min(14, Math.round(Number(e.target.value) || 3)));
     estado.config.ejercicio = { ...(estado.config.ejercicio || {}), sesiones_semana: n };
