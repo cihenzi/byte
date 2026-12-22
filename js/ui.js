@@ -5,8 +5,9 @@
    Las pantallas las combinan.
    ========================================================= */
 
-import { esc, entero } from "./util.js";
+import { esc, entero, fechaLarga } from "./util.js";
 import { desfaseAnillo, LARGO_ANILLO } from "./calculos.js";
+import { fechaActiva, esHoy, moverFecha, irA, nombreDia } from "./fecha.js";
 
 export function byte(tam = 56, flota = true) {
   return `<img class="byte${flota ? " float" : ""}" src="assets/byte.svg" alt="" width="${tam}" height="${Math.round(tam * 1.03)}">`;
@@ -101,3 +102,23 @@ export function anillo(consumido, meta) {
 export function vacioByte(texto, accionHTML = "") {
   return `<section class="glass fila-byte">${byte(52)}<div class="pila"><span>${texto}</span>${accionHTML}</div></section>`;
 }
+
+/** Barra para cambiar de día: ‹ día anterior · fecha · día siguiente › */
+export function navegadorFecha() {
+  const f = fechaActiva();
+  return `<nav class="nav-fecha" aria-label="Cambiar de día">
+    <button class="cuadro-btn" data-dia-mover="-1" aria-label="Día anterior">&lt;</button>
+    <div class="nav-fecha__centro">
+      <span class="sys">${esc(fechaLarga(f))}</span>
+      ${esHoy() ? `<span class="nota">Usa las flechas para ir a días anteriores</span>` : `<button class="link-sys" data-dia-hoy style="padding: 0">VOLVER A HOY</button>`}
+    </div>
+    <button class="cuadro-btn" data-dia-mover="1" aria-label="Día siguiente" ${esHoy() ? "disabled" : ""}>&gt;</button>
+  </nav>`;
+}
+
+export function conectarNavegadorFecha(app, refrescar) {
+  app.querySelectorAll("[data-dia-mover]").forEach((b) => b.addEventListener("click", () => { moverFecha(Number(b.dataset.diaMover)); refrescar(); }));
+  app.querySelector("[data-dia-hoy]")?.addEventListener("click", () => { irA(null); refrescar(); });
+}
+
+export { nombreDia };

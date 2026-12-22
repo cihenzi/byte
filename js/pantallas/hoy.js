@@ -6,10 +6,12 @@ import {
   totalesDia, porcionesTexto, nombreComida, registrosDeComida, sumar,
   kcalEstimadasComida, avancePlan, proximoPesaje, metasSemana, gymSemana,
 } from "../calculos.js";
-import { anillo, barraMacro, pixeles, byte, vacioByte } from "../ui.js";
+import { anillo, barraMacro, pixeles, byte, vacioByte, navegadorFecha, conectarNavegadorFecha, nombreDia } from "../ui.js";
+import { fechaActiva, esHoy, irA } from "../fecha.js";
 
-export function render(app, refrescar) {
-  const hoy = hoyISO();
+export function render(app, refrescar, params) {
+  if (params?.get("fecha")) { irA(params.get("fecha")); history.replaceState(null, "", "#hoy"); }
+  const hoy = fechaActiva();
   const pauta = pautaActiva();
   if (!pauta) {
     app.innerHTML = vacioByte("Todavía no tienes una pauta cargada.", `<a class="sys" href="#ajustes">IR A AJUSTES &gt;</a>`);
@@ -50,8 +52,8 @@ export function render(app, refrescar) {
   <header class="cabecera">
     <div class="cabecera__fila">
       <div>
-        <span class="sys" style="color: var(--holo-rosa)">&gt;&gt; ${fechaLarga(hoy)}<span class="cursor">_</span></span>
-        <h1 class="chrome" style="font-size: 52px">Hoy</h1>
+        <span class="sys" style="color: var(--holo-rosa)">&gt;&gt; ${esHoy() ? fechaLarga(hoy) : "VIENDO UN DÍA ANTERIOR"}<span class="cursor">_</span></span>
+        <h1 class="chrome" style="font-size: 52px">${esc(nombreDia(hoy))}</h1>
       </div>
       <div class="cabecera__derecha">
         <a class="icono-btn" href="#ajustes" aria-label="Ajustes">${ICONO_ENGRANAJE}</a>
@@ -63,6 +65,8 @@ export function render(app, refrescar) {
     </div>
     <p class="sys cabecera__lema">SIGUE TU PLAN · MIRA LO QUE DICE</p>
   </header>
+
+  ${navegadorFecha()}
 
   ${plan?.terminado ? `<section class="window"><div class="window__bar"><span>AVISO</span><span>PLAN</span></div>
     <div class="window__body">Tu pauta ${etiquetaPlan.toLowerCase()} ya cumplió sus ${plan.semanas} semanas. Pídele a tu nutricionista la siguiente y súbela en Ajustes.</div></section>` : ""}
@@ -116,12 +120,12 @@ export function render(app, refrescar) {
     <div class="glass habito habito--ancho">
       <div class="seccion-titulo">
         <span class="sys" style="color: var(--holo-cian)">GYM.EXE</span>
-        <span class="habito__valor">${gym.valor} <span class="habito__meta">de ${gym.meta} esta semana${h.gym ? ` · hoy ${h.gym}` : ""}</span></span>
+        <span class="habito__valor">${gym.valor} <span class="habito__meta">de ${gym.meta} esta semana${h.gym ? ` · ${esHoy() ? "hoy" : "ese día"} ${h.gym}` : ""}</span></span>
       </div>
       ${pixeles(gym.meta, gym.valor, "var(--holo-cian)")}
       <div class="mini-botones">
         <button class="mini" data-gym="-1" aria-label="Quitar una sesión de hoy">−</button>
-        <button class="mini" data-gym="1">+ SESIÓN HOY</button>
+        <button class="mini" data-gym="1">+ SESIÓN ${esHoy() ? "HOY" : "ESE DÍA"}</button>
       </div>
     </div>
   </section>
@@ -135,10 +139,11 @@ export function render(app, refrescar) {
     <a class="btn btn-link" href="#registrar">+ REGISTRAR COMIDA</a>
   </section>
 
-  ${avisoByte(t, h, pauta, metaPasos, metaAgua)}
+  ${esHoy() ? avisoByte(t, h, pauta, metaPasos, metaAgua) : ""}
   `;
 
   /* ---------- Interacciones ---------- */
+  conectarNavegadorFecha(app, refrescar);
   app.querySelectorAll("[data-agua]").forEach((b) => b.addEventListener("click", () => {
     h.agua_l = Math.max(0, Math.round((h.agua_l + Number(b.dataset.agua)) * 100) / 100);
     guardar(); refrescar();

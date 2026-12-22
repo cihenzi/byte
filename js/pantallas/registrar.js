@@ -7,7 +7,8 @@ import {
   kcalEstimadasComida, registrosDeComida, sumar, normalizarPorciones,
   comidasFrecuentes, alimentosFrecuentes,
 } from "../calculos.js";
-import { cuadros, byte, cabecera, ventana } from "../ui.js";
+import { cuadros, byte, cabecera, ventana, navegadorFecha, conectarNavegadorFecha, nombreDia } from "../ui.js";
+import { fechaActiva, esHoy } from "../fecha.js";
 import { analizarComida, byteConectado } from "../api.js";
 
 /* Estado propio de esta pantalla (no se guarda) */
@@ -25,7 +26,7 @@ const COLORES = { frutas: "#FF9AE0", vegetales: "#9FE1CB", almidones: "#7FD8FF",
 
 export function render(app, refrescar, params) {
   const pauta = pautaActiva();
-  const hoy = hoyISO();
+  const hoy = fechaActiva(); // el día que estás viendo (hoy o uno anterior)
   if (params.get("comida")) { comida = params.get("comida"); history.replaceState(null, "", "#registrar"); }
   if (!comida || !pauta?.comidas?.[comida]) comida = comidaSugerida(hoy, pauta);
 
@@ -42,11 +43,13 @@ export function render(app, refrescar, params) {
     <div class="cabecera__fila" style="justify-content: flex-start; gap: 12px; align-items: center">
       <a class="icono-btn" href="#hoy" aria-label="Volver a Hoy" style="width: 44px; height: 44px">${ICONO_VOLVER}</a>
       <div>
-        <span class="sys" style="color: var(--holo-rosa)">&gt;&gt; NUEVO REGISTRO<span class="cursor">_</span></span>
+        <span class="sys" style="color: var(--holo-rosa)">&gt;&gt; NUEVO REGISTRO · ${esc(nombreDia(hoy).toUpperCase())}<span class="cursor">_</span></span>
         <h1 class="chrome">Registrar</h1>
       </div>
     </div>
   </header>
+
+  ${navegadorFecha()}
 
   <nav class="chips" aria-label="Tiempo de comida">
     ${claves.map((c) => `<button class="chip ${c === comida ? "chip--activo" : ""}" data-comida="${c}" aria-pressed="${c === comida}">${nombreComida(c).toUpperCase()}</button>`).join("")}
@@ -87,6 +90,7 @@ export function render(app, refrescar, params) {
   `;
 
   /* ---------- Interacciones ---------- */
+  conectarNavegadorFecha(app, () => { comida = null; resultado = null; refrescar(); });
   app.querySelectorAll("[data-comida]").forEach((b) => b.addEventListener("click", () => { comida = b.dataset.comida; refrescar(); }));
   app.querySelector("#modo")?.addEventListener("click", () => { manual = !manual; refrescar(); });
 
@@ -142,7 +146,7 @@ export function render(app, refrescar, params) {
       if (rec) Object.assign(rec, { items: resultado.items.map(limpiarItem), totales: resultado.totales, porciones: resultado.porciones || rec.porciones });
       recetaPendiente = null; guardar();
     }
-    avisar(`Guardado en ${nombreComida(comida)}`);
+    avisar(`Guardado en ${nombreComida(comida)}${esHoy() ? "" : ` (${nombreDia(hoy).toLowerCase()})`}`);
     resultado = null; foto = null; texto = "";
     location.hash = "#hoy";
   });
@@ -222,7 +226,7 @@ export function render(app, refrescar, params) {
     if (!nombre) return avisar("Ponle un nombre al alimento.");
     const item = { nombre, cantidad: app.querySelector("#m-cantidad").value, kcal: v("#m-kcal"), pro: v("#m-pro"), cho: v("#m-cho"), gra: v("#m-gra") };
     guardarRegistro({ descripcion: nombre, fuente: "manual", items: [item], totales: { kcal: item.kcal, pro: item.pro, cho: item.cho, gra: item.gra }, porciones: {} }, hoy);
-    avisar("Guardado"); location.hash = "#hoy";
+    avisar(esHoy() ? "Guardado" : `Guardado en ${nombreDia(hoy).toLowerCase()}`); location.hash = "#hoy";
   });
 }
 

@@ -474,3 +474,17 @@ el reporte se arma sin errores.
 
 **Publicar:** `npx wrangler deploy` + `git push`. En el celular, importar de nuevo
 `mis-datos.json` (trae perfil, suplementos y el control de septiembre).
+
+## 2026-12-22 · Ir a días anteriores (byte-v10)
+
+**Pedido:** poder anotar un día anterior (por ejemplo, si te dormiste sin registrar).
+
+**Qué se hizo:**
+- Nuevo `js/fecha.js`: guarda el día que estás viendo (por defecto hoy). Nunca deja ir al futuro y no se guarda: al reabrir la app vuelve a hoy.
+- `ui.js`: `navegadorFecha()` con flechas ‹ › y "VOLVER A HOY".
+- **Hoy**: el título dice "Hoy", "Ayer" o la fecha; agua, pasos, bebidas, peso, gym y comidas quedan en el día elegido. El aviso de Byte solo aparece en hoy.
+- **Registrar**: guarda la comida en el día elegido (el aviso dice "Guardado en ayer").
+- **Calendario**: el botón del día abre Hoy en esa fecha ("VER / EDITAR" o "ANOTAR").
+- `sw.js`: agrega `fecha.js`, VERSION `byte-v10`.
+
+**Pruebas:** ir a ayer, sumar agua y gym, anotar una comida → todo quedó en 2026-12-21 y hoy sin cambios; abrir un día desde el calendario; sin errores en consola.

@@ -11,7 +11,7 @@
    archivos nuevos y los descarga.
    ========================================================= */
 
-const VERSION = "byte-v9";
+const VERSION = "byte-v10";
 
 // Archivos que forman la app
 const ARCHIVOS = [
@@ -28,6 +28,7 @@ const ARCHIVOS = [
   "./js/calculos.js",
   "./js/api.js",
   "./js/ui.js",
+  "./js/fecha.js",
   "./js/pantallas/hoy.js",
   "./js/pantallas/registrar.js",
   "./js/pantallas/progreso.js",

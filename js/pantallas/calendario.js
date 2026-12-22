@@ -58,7 +58,10 @@ export function render(app, refrescar) {
   </section>
 
   <section class="glass pila">
-    <span class="sys" style="color: ${COLOR[eDia] || "var(--text-muted)"}">${fechaCorta(elegido)} · ${{ ok: "DENTRO DE TU PAUTA", alto: "TE PASASTE", bajo: "MUY POR DEBAJO", sin: "SIN REGISTRO" }[eDia]}</span>
+    <div class="seccion-titulo">
+      <span class="sys" style="color: ${COLOR[eDia] || "var(--text-muted)"}">${fechaCorta(elegido)} · ${{ ok: "DENTRO DE TU PAUTA", alto: "TE PASASTE", bajo: "MUY POR DEBAJO", sin: "SIN REGISTRO" }[eDia]}</span>
+      ${elegido <= hoy ? `<a class="sys" href="#hoy?fecha=${elegido}" style="text-decoration: none">${regs.length ? "VER / EDITAR" : "ANOTAR"} &gt;</a>` : ""}
+    </div>
     ${regs.length || hDia ? `<div class="grilla-4">
       <div><span class="etiqueta">Kcal</span><span class="sys grande">${entero(tDia.kcal)}</span></div>
       <div><span class="etiqueta" style="color: var(--macro-proteina)">Proteína</span><span class="sys grande">${entero(tDia.pro)} g</span></div>

@@ -231,6 +231,11 @@ select.mini { padding-right: 8px; background: var(--bg-input); }
   .reporte th, .reporte td { border-bottom: 1px solid #ccc; }
 }
 
+/* ---------- Cambiar de día ---------- */
+.nav-fecha { display: flex; align-items: center; gap: 8px; }
+.nav-fecha__centro { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.nav-fecha__centro .sys { font-size: 18px; }
+
 /* ---------- Aviso breve ---------- */
 .toast {
   position: fixed;
